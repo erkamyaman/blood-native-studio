@@ -8,7 +8,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             file: blood-0.0.27-linux-x86_64.tar.gz
             sha: cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
             asset: Studio-Linux-x86_64.AppImage
@@ -37,6 +37,11 @@ jobs:
           if [[ "$RUNNER_OS" = Windows ]]; then folder=$(cygpath -w "$folder"); fi
           echo "$folder" >> "$GITHUB_PATH"
       - run: python -m pip install pyinstaller==6.16.0
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang-18 lld-18 xvfb xauth
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
       - run: blood pkg fetch
       - run: blood test studio
       - run: python desktop/package.py
