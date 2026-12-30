@@ -81,13 +81,14 @@ final class Gutter: NSRulerView {
 @main
 final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindowDelegate {
   let window = NSWindow(
-    contentRect: NSRect(x: 0, y: 0, width: 1150, height: 760),
+    contentRect: NSRect(x: 0, y: 0, width: 1320, height: 820),
     styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-  let picture = DeviceInputView(), preview = NSView()
-  let previewTitle = label("CONNECTING", 10)
+  let picture = DeviceInputView(), preview = DeviceStage(), shell = DeviceShell()
+  let previewTitle = label("Connecting", 12)
   let frames = LivePreview()
   let problems = NSPopUpButton(frame: .zero, pullsDown: true)
   var previewPaused = false
+  var collapsed = false
   lazy var pausePreview = button("", "pause.fill", "pause")
   let androidSerial = NSPopUpButton()
   lazy var devices = row([androidSerial, button("", "arrow.clockwise", "devices")], 0)
@@ -131,6 +132,12 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: name)
     b.imagePosition = .imageLeading
     b.bezelStyle = .rounded
+    if action != "run" {
+      b.isBordered = false
+      b.contentTintColor = ink(0xc7cad5)
+    }
+    if name.isEmpty { b.imagePosition = .imageOnly }
+    b.toolTip = name.isEmpty ? action.capitalized : name
     b.font = .systemFont(ofSize: 12, weight: .medium)
     return b
   }
@@ -159,40 +166,43 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     closePreview.toolTip = "Close preview"
     let run = button("Run", "play.fill", "run")
     run.bezelColor = ink(0xcf1438)
-    top = row([
-      logo, label("Blood Native", 16, .white), label("STUDIO", 11, red), NSView(),
-      button("New", "plus", "new"), button("Open", "folder", "open"), NSView(), target,
-      button("Doctor", "stethoscope", "doctor"), button("Build", "hammer", "build"), run,
-      button("Preview", "iphone", "preview"),
-    ])
-    tab = row([
-      crumb, NSView(), button("Design", "paintbrush", "design"),
-      button("AI", "sparkles", "assistant"), button("Save", "square.and.arrow.down", "save"),
-      button("Check", "checkmark.circle", "check"), button("Test", "testtube.2", "test"),
-      button("Verify", "shield", "verify"),
+    let newFile = button("", "plus", "new")
+    newFile.toolTip = "New project"
+    let open = button("", "folder", "open")
+    open.toolTip = "Open project"
+    let mcp = button("MCP", "point.3.connected.trianglepath.dotted", "mcp")
+    mcp.toolTip = "Connect an AI client"
+    top = toolbar([
+      logo, label("Blood Native Studio", 16, .white), open, newFile
+    ], [mcp, button("Doctor", "stethoscope", "doctor"), button("Build", "hammer", "build"),
+        button("Preview", "iphone", "preview"), target, run])
+    crumb.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    tab = toolbar([crumb], [
+      button("Design", "paintbrush", "design"), button("Ask AI", "sparkles", "assistant"),
+      button("Save", "square.and.arrow.down", "save"), button("Check", "checkmark.circle", "check"),
+      button("Test", "testtube.2", "test"), button("Verify", "shield", "verify")
     ])
     problems.isHidden = true
     picture.onError = { [weak self] message in self?.log.string += "\n" + message }
-    strip = row([
-      label("OUTPUT", 11, .white), status, problems, NSView(), button("Stop", "stop.fill", "stop"),
-    ])
-    bottom = row([
-      label("●  Plasma", 12, red), label("Blood 0.0.27"), NSView(),
-      cursor,
-      label("UTF-8"),
-    ])
+    status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    strip = toolbar([button("Console", "terminal", "console"), status, problems],
+                    [button("Stop", "stop.fill", "stop")])
+    bottom = toolbar([label("●  Plasma", 12, red), label("Blood 0.0.27")], [cursor, label("UTF-8")])
+    bottom.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
     for (bar, inset) in [(top, 15.0), (tab, 8.0), (strip, 5.0)] {
       bar.edgeInsets = NSEdgeInsets(top: inset, left: 14, bottom: inset, right: 14)
     }
     for v in [top, strip, tab, bottom] { fill(v, studioPanel) }
-    fill(preview, base)
+    fill(top, ink(0x20222b))
+    fill(bottom, ink(0x16181e))
+    preview.clipsToBounds = true
     preview.isHidden = true
     picture.imageScaling = .scaleProportionallyUpOrDown
     picture.wantsLayer = true
     picture.layer?.masksToBounds = true
     files.orientation = .vertical
     files.alignment = .leading
-    files.spacing = 9
+    files.spacing = 3
     let scroll = NSScrollView()
     scroll.contentView = TopClip()
     scroll.drawsBackground = false
@@ -225,30 +235,36 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     edit.verticalRulerView = ruler
     edit.hasVerticalRuler = true
     edit.rulersVisible = true
-    let heading = label("PROJECT", 11)
+    let heading = label("Project", 12)
     canvas.resize = { [unowned self] in
       let w = canvas.bounds.width
       let h = canvas.bounds.height
       place(top, in: canvas, 0, h - 60, w, 60)
       place(sidebar, in: canvas, 0, 29, 213, h - 90)
-      place(heading, in: sidebar, 18, h - 129, 170, 18)
-      place(title, in: sidebar, 18, h - 157, 176, 22)
+      place(heading, in: sidebar, 18, h - 124, 170, 18)
+      place(title, in: sidebar, 18, h - 151, 176, 22)
       let extra: CGFloat = devices.isHidden ? 0 : 70
       place(scroll, in: sidebar, 14, 8 + extra, 194, h - 182 - extra)
       place(picture.inputToggle, in: sidebar, 13, 40, 192, 28)
       place(devices, in: sidebar, 13, 7, 187, 30)
       place(tab, in: canvas, 214, h - 106, w - 214, 45)
-      let pw: CGFloat = preview.isHidden ? 0 : max(190, min(390, (h - 196) * 0.46 + 28, w * 0.30))
-      place(edit, in: canvas, 214, 223, w - 214 - pw, h - 330)
+      let pw: CGFloat = preview.isHidden ? 0 : min(440, w * 0.30, (h - 215) * 0.48 + 104)
+      let output: CGFloat = collapsed ? 0 : min(145, h * 0.17)
+      place(edit, in: canvas, 214, 69 + output, w - 214 - pw, h - 176 - output)
       place(preview, in: canvas, w - pw + 1, 29, pw - 1, h - 136)
-      place(previewTitle, in: preview, 12, h - 169, pw - 83, 20)
-      place(pausePreview, in: preview, pw - 70, h - 173, 30, 28)
-      place(closePreview, in: preview, pw - 37, h - 173, 30, 28)
-      let width = min(pw - 28, (h - 196) * 0.46)
-      place(picture, in: preview, (pw - width) / 2, 12, width, h - 196)
-      picture.layer?.cornerRadius = max(0, width * 0.11)
-      place(strip, in: canvas, 214, 184, w - 214 - pw, 38)
-      place(console, in: canvas, 214, 29, w - 214 - pw, 154)
+      place(previewTitle, in: preview, 16, h - 168, pw - 90, 20)
+      place(pausePreview, in: preview, pw - 76, h - 172, 30, 28)
+      place(closePreview, in: preview, pw - 42, h - 172, 30, 28)
+      let ratio = picture.image.map { $0.size.width / max(1, $0.size.height) } ?? 0.46
+      let width = max(0, min(pw - 48, (h - 241) * ratio))
+      let height = width / max(0.01, ratio)
+      let x = (pw-width)/2, y = (h - 179 - height)/2
+      place(shell, in: preview, x-8, y-8, width+16, height+16)
+      place(picture, in: preview, x, y, width, height)
+      picture.layer?.cornerRadius = min(width,height) * 0.095
+      place(strip, in: canvas, 214, 30 + output, w - 214 - pw, 38)
+      place(console, in: canvas, 214, 29, w - 214 - pw, output)
+      console.isHidden = collapsed
       place(bottom, in: canvas, 0, 0, w, 28)
     }
     let menu = NSMenu()
@@ -417,6 +433,9 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       b.toolTip = url.path
       b.isBordered = false
       b.alignment = .left
+      b.heightAnchor.constraint(equalToConstant: 29).isActive = true
+      b.wantsLayer = true
+      b.layer?.cornerRadius = 6
       b.widthAnchor.constraint(equalToConstant: 181).isActive = true
       files.addArrangedSubview(b)
     }
@@ -436,7 +455,9 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       editor.setSelectedRange(NSRange(location: 0, length: 0))
       editor.scrollToBeginningOfDocument(nil)
       for case let b as NSButton in files.views {
-        b.contentTintColor = urls[b.tag] == url ? red : dim
+        let active = urls[b.tag] == url
+        b.contentTintColor = active ? .white : ink(0xb4b8c6)
+        b.layer?.backgroundColor = active ? ink(0x533040).cgColor : nil
       }
       update()
     } catch { log.string = error.localizedDescription }
@@ -494,6 +515,8 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   @objc func click(_ b: NSButton) {
     let action = b.identifier!.rawValue
     switch action {
+    case "mcp": connectClient()
+    case "console": collapsed.toggle(); canvas.needsLayout = true
     case "preview": showPreview()
     case "pause": if previewPaused { showPreview() } else { pause() }
     case "hide": hidePreview()
@@ -711,11 +734,14 @@ extension Studio {
       guard let self else { return }
       switch frame {
       case .success(let image):
+        if self.picture.image?.size != CGSize(width: image.width, height: image.height) {
+          self.canvas.needsLayout = true
+        }
         self.picture.image = NSImage(cgImage: image, size: .zero)
         self.picture.bind(serial: self.frames.androidSerial, pixelSize: self.frames.pixelSize)
         self.previewTitle.textColor = ink(0x7bdfb0)
         self.previewTitle.stringValue =
-          self.platform == "ios" ? "●  LIVE   iOS" : "●  LIVE   Android"
+          self.platform == "ios" ? "●  iOS Simulator" : "●  Android emulator"
         if self.capture != nil {
           count += 1
           let elapsed = ProcessInfo.processInfo.systemUptime - start

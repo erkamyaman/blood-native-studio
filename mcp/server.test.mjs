@@ -8,9 +8,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const runtime = process.env.BLOOD_NATIVE
-async function open(t, root, checkout, compiler) {
+async function open(t, root, checkout, compiler, extra=[]) {
   const client = new Client({ name:'studio-test', version:'1' })
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('./server.mjs',import.meta.url)),root,checkout,compiler] }))
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('./server.mjs',import.meta.url)),root,checkout,compiler,...extra] }))
   t.after(() => client.close())
   return (name, args={}) => client.callTool({ name, arguments: args },undefined,{timeout:310000})
 }
@@ -56,4 +56,39 @@ test('Inbox failure, generated regression and repaired app', {skip: !runtime}, a
   assert.equal(data(await call('verify_ui')).exit,0)
   const tests = data(await call('run_tests'))
   assert.equal(tests.exit,0,JSON.stringify(tests))
+})
+
+test('device access is explicit, scoped to this app and uses fresh screen coordinates', async t => {
+  const root = scratch(t)
+  const bin = join(root,'packages/blood-native/bin')
+  mkdirSync(bin,{recursive:true})
+  writeFileSync(join(bin,'blood-native.mjs'),'')
+  writeFileSync(join(root,'plasma.name'),'demo')
+  const adb = join(root,'adb')
+  writeFileSync(adb, `#!/bin/bash
+set -eu
+[[ "$1" == -s && "$2" == testdevice ]]
+shift 2
+case "$*" in
+"shell dumpsys window") echo "mCurrentFocus=Window{abc u0 dev.bloodnative.plasma.$(cat "$0.focus")/Main}" ;;
+"exec-out screencap -p") printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\015IHDR\\0\\0\\0\\144\\0\\0\\0\\310' ;;
+"shell input tap 10 20") touch "$0.tapped" ;;
+*) exit 1 ;;
+esac`,{mode:0o755})
+  const plain = await open(t,root,root,process.execPath)
+  assert.equal((await plain('device_screen')).isError,true)
+  const call = await open(t,root,root,process.execPath,[adb,'testdevice'])
+  const tap = () => call('device_tap',{x:10,y:20})
+  writeFileSync(adb+'.focus','demo')
+  assert.equal((await tap()).isError,true)
+  assert.equal(data(await call('device_screen')).width,100)
+  assert.equal((await call('device_tap',{x:100,y:20})).isError,true)
+  await call('device_screen')
+  writeFileSync(adb+'.focus','other')
+  assert.equal((await tap()).isError,true)
+  assert.equal(existsSync(adb+'.tapped'),false)
+  writeFileSync(adb+'.focus','demo')
+  await call('device_screen')
+  assert.equal((await tap()).content[1].type,'image')
+  assert.ok(existsSync(adb+'.tapped'))
 })

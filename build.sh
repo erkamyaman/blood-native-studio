@@ -29,9 +29,18 @@ mkdir -p "$app/MacOS" "$app/Resources"
 printf '%s\n' "$runtime" "$compiler" "$node" > "$app/Resources/paths"
 printf '%s\n' "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" "${ANDROID_NDK_HOME:-}" \
   "${JAVA_HOME:-}" "${BUILD_TOOLS:-}" > "$app/Resources/android-paths"
-pwd -P > "$app/Resources/studio-path"
+mkdir -p "$app/Resources/mcp"
+cp mcp/{package.json,package-lock.json,server.mjs,device.mjs} "$app/Resources/mcp/"
+npm ci --prefix "$app/Resources/mcp" --omit=dev --ignore-scripts --no-bin-links --no-audit --no-fund --prefer-offline
 "$compiler" build studio.main -o "$app/Resources/studio-core"
 cp mac/Info.plist "$app"
+icons="$stage/Studio.iconset"
+mkdir "$icons"
+for size in 16 32 128 256 512; do
+  sips -Z "$size" assets/icon.png --out "$icons/icon_${size}x${size}.png" >/dev/null
+  sips -Z "$((size * 2))" assets/icon.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$icons" -o "$app/Resources/Studio.icns"
 xcrun swiftc -parse-as-library mac/*.swift -o "$app/MacOS/Studio"
 codesign --force -s - "$stage/$name"
 codesign --verify --deep --strict "$stage/$name"

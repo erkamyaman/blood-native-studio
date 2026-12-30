@@ -42,3 +42,7 @@ Publish the source tree only. Check the chosen license with the project owner. E
 The same generated Focus screen ran from the macOS app on an iPhone 18 Pro simulator running iOS 27.3 and a Pixel 6 ARM64 emulator running Android 15 (API 35). Both launches passed Doctor, Check, Test and Verify. The capture harness received seven iOS frames and six Android frames before export. These counts are not frame rates.
 
 The Android starter counter advanced from zero to one through adb, then to two using a mouse event through Studio's preview. UI Automator confirmed the value. The Inbox test blocked launch on a failed expectation and launched on iOS after a corrected save. MCP reproduced the two-tap bug in both Blood test environments, then verified the repaired app. The two AI command adapters were tested with local stand-ins only.
+
+## Device MCP
+
+Use the MCP button to select a dedicated Android emulator with an open Plasma app. Ask for `device_screen`, then `device_tap` at a visible button. Compare the returned PNG with the first frame. Switch away and confirm a new screen request fails. Project-only settings must omit both device tools.

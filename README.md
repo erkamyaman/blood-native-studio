@@ -1,6 +1,20 @@
-# Blood Native Studio
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/logo-drip-dark.svg#still">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/logo-drip.svg#still">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-drip-dark.svg">
+    <img src="assets/logo-drip.svg" width="460" alt="Blood Native Studio">
+  </picture>
+</h1>
 
-A macOS editor for [Blood Native Plasma](https://github.com/erkamyaman/blood-native). Design a screen, run it on an iPhone simulator or Android emulator, and turn a broken interaction into a Blood test.
+<p align="center"><b>Design a screen. Run it on iOS and Android. Turn a bug into a test.</b></p>
+<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
+<p align="center">
+<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.27"></a>
+<a href="#try-it"><img src="assets/badges/status.svg" alt="Early alpha"></a>
+</p>
+
+Studio is a macOS editor for [Blood Native Plasma](https://github.com/erkamyaman/blood-native). Build a screen visually, edit the generated Blood code and see the running app beside it.
 
 ![Studio editing a generated Focus mode screen with an iPhone simulator preview](docs/ios.png)
 
@@ -20,7 +34,7 @@ open "dist/Blood Native Studio.app"
 ```
 
 1. Boot one iPhone simulator or an ARM64 Android emulator. Pick the target in Studio and run **Doctor**.
-2. Click **New**, pick a parent directory and enter a name like `firstapp`. Use lowercase letters and digits, starting with a letter. You can also open an existing Plasma starter with ⌘O.
+2. Click **+**, pick a parent directory and enter a name like `firstapp`. Use lowercase letters and digits, starting with a letter. You can also open an existing Plasma starter with ⌘O.
 3. Click **Run** or press ⌘R. Studio builds and launches your app, then opens the live preview. Tap More in the simulator and watch the count change in Studio.
 4. Edit a label. Choose **Studio Tools → Verify and Run on Save**, then press ⌘S. A passing check triggers a rebuild and relaunch. In-memory state resets. Choose **Verify on Save** if you only want to run checks.
 
@@ -62,7 +76,7 @@ Verify searches a bounded set of interactions in Blood's iOS and Android test en
 
 Select code and press ⇧⌘K. Studio prepares a request with the selection or current file and the Verify summary or recent output. Review it, remove sensitive data and **Copy Request** for another client, or **Send** using an installed, signed-in Codex CLI or Claude Code. The CLI runs in a temporary directory. Your provider may charge for use. Studio shows the answer in Output and leaves edits to you.
 
-To use the optional local MCP server, run `npm ci --ignore-scripts --prefix mcp` here. Open a trusted project. Under **Studio Tools**, copy the settings for Claude Desktop, Codex or OpenCode v2 and merge them into your client's configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
+Studio bundles a local MCP server. Open a trusted project and click **MCP**. Pick Codex, Claude Desktop or OpenCode v2. Start with **Project only**. Copy the settings into your client configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
 
 | Tool | Result |
 | --- | --- |
@@ -70,6 +84,16 @@ To use the optional local MCP server, run `npm ci --ignore-scripts --prefix mcp`
 | `read_source` | One saved Blood file under src, up to 250 KB |
 | `verify_ui` | Check both environments or one platform, return traces and test code in memory |
 | `run_tests` | Blood test output and exit code |
+| `device_screen` | Optional Android display capture with the project in front |
+| `device_tap` | Optional tap in screenshot pixels, followed by another capture |
+
+### Try a device tap
+
+Choose an explicit Android emulator or authorized USB test device in the MCP dialog. The app must already be running. Ask your client to capture the screen, tap a safe control and compare the two frames. Here the same button advances the counter from 6 to 7.
+
+![Two MCP captures of the Android emulator before and after one tap](docs/mcp.png)
+
+Only use a dedicated test device. Captures include the whole display and can include notifications. The server checks the foreground package but cannot prevent an overlay or app switch during a tap. Each capture allows one tap within 30 seconds. Replace the client settings with **Project only** and restart the server to remove access. Device control has been tested on an emulator. USB hardware remains untested.
 
 Try asking “Run verify_ui on both platforms. Show the shortest failure you found and explain which state change caused it.” The server uses standard input and output. It exposes no arbitrary shell or file editing tool. Verify and Test execute project code, so only connect trusted projects. MCP clients may forward source and results to their provider.
 
@@ -82,6 +106,7 @@ blood test studio
 ./tests/android.sh
 ./tests/tools.sh
 ./tests/assistant.sh
+npm ci --ignore-scripts --prefix mcp
 BLOOD_BIN="$(command -v blood)" npm test --prefix mcp
 "dist/Blood Native Studio.app/Contents/MacOS/Studio" --roundtrip
 ```
@@ -89,3 +114,5 @@ BLOOD_BIN="$(command -v blood)" npm test --prefix mcp
 [Simulator smoke tests and release checklist](docs/TESTING.md)
 
 This is an early macOS development tool for Plasma starters with a single `app` package. Check and Test copy the app's src directory and the native package into an isolated workspace. Multi-package apps, breakpoints, app signing for distribution and physical device deployment are outside this release.
+
+The [Blood Native artwork](https://github.com/erkamyaman/blood-native/tree/main/assets) uses Anton. See the [artwork license](assets/LICENSE).

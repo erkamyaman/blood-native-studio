@@ -45,19 +45,45 @@ extension Studio {
 
   @objc func copyOpenCode() { configuration(.opencode) }
 
-  func configuration(_ format: AgentConfig) {
+  func connectClient() {
+    guard root != nil else { choose(false); return }
+    do {
+      let alert = NSAlert()
+      alert.messageText = "Connect to Studio"
+      alert.informativeText = "Copy settings for this project. Tests run local code. Optional device access lets your client capture the whole display and tap the foreground app. Use a dedicated test device."
+      let client = NSPopUpButton(), device = NSPopUpButton()
+      client.addItems(withTitles: ["Codex", "Claude Desktop", "OpenCode v2"])
+      device.addItem(withTitle: "Project only")
+      let tools = AndroidTools(resources: try Tasks().resources)
+      for id in (try? tools.devices(includeUSB: true)) ?? [] {
+        device.addItem(withTitle: "Android · " + id)
+        device.lastItem?.representedObject = id
+      }
+      let stack = NSStackView(views: [client, device])
+      stack.orientation = .vertical
+      stack.alignment = .width
+      stack.frame = NSRect(x: 0, y: 0, width: 310, height: 70)
+      alert.accessoryView = stack
+      alert.addButton(withTitle: "Copy configuration")
+      alert.addButton(withTitle: "Cancel")
+      guard alert.runModal() == .alertFirstButtonReturn else { return }
+      configuration([AgentConfig.codex, .desktop, .opencode][client.indexOfSelectedItem],
+                    device: device.selectedItem?.representedObject as? String)
+    } catch { log.string = error.localizedDescription }
+  }
+
+  func configuration(_ format: AgentConfig, device: String? = nil) {
     guard let root else {
       choose(false)
       return
     }
     do {
       let tools = try Tasks()
-      let path = try String(
-        contentsOf: tools.resources.appendingPathComponent("studio-path"),
-        encoding: .utf8
-      ).trimmingCharacters(in: .newlines)
-      let server = URL(fileURLWithPath: path).appendingPathComponent("mcp/server.mjs")
-      let args = [server.path, root.path, tools.paths[0], tools.paths[1]]
+      let server = tools.resources.appendingPathComponent("mcp/server.mjs")
+      var args = [server.path, root.path, tools.paths[0], tools.paths[1]]
+      if let device {
+        args += [AndroidTools(resources: tools.resources).adb.path, device]
+      }
       let command = tools.paths[2]
       let text = try format.render(command: command, args: args)
       let board = NSPasteboard.general
@@ -65,13 +91,6 @@ extension Studio {
       board.setString(text, forType: .string)
       status.stringValue = "MCP settings copied for " + root.lastPathComponent
       status.textColor = .systemGreen
-      if !FileManager.default.fileExists(
-        atPath: server.deletingLastPathComponent().appendingPathComponent(
-          "node_modules/@modelcontextprotocol/sdk"
-        ).path)
-      {
-        status.stringValue = "Copied. Run npm ci --prefix mcp in Studio first."
-      }
     } catch { log.string = error.localizedDescription }
   }
 

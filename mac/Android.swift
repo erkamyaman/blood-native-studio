@@ -72,17 +72,17 @@ struct AndroidTools {
     env["BUILD_TOOLS"] = buildTools
   }
 
-  static func onlineEmulators(_ output: String) -> [String] {
+  static func onlineEmulators(_ output: String, includeUSB: Bool = false) -> [String] {
     output.split(whereSeparator: \.isNewline).compactMap { line in
       let fields = line.split(whereSeparator: \.isWhitespace)
       guard fields.count >= 2, fields[1] == "device",
-        fields[0].range(of: #"^emulator-[0-9]+$"#, options: .regularExpression) != nil
+        fields[0].range(of: includeUSB ? #"^[a-zA-Z0-9_-]+$"# : #"^emulator-[0-9]+$"#, options: .regularExpression) != nil
       else { return nil }
       return String(fields[0])
     }.sorted()
   }
 
-  func devices() throws -> [String] {
+  func devices(includeUSB: Bool = false) throws -> [String] {
     guard FileManager.default.isExecutableFile(atPath: adb.path) else {
       throw AndroidError("Install Android SDK Platform-Tools. Studio expected adb at \(adb.path).")
     }
@@ -103,7 +103,7 @@ struct AndroidTools {
     guard process.terminationStatus == 0 else {
       throw AndroidError("Could not list Android emulators. Try adb devices.\n" + output)
     }
-    return Self.onlineEmulators(output)
+    return Self.onlineEmulators(output, includeUSB: includeUSB)
   }
 
   static func selected(_ serial: String?, from devices: [String]) throws -> String {

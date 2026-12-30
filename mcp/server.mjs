@@ -1,3 +1,4 @@
+import { registerDevice, packageFor } from "./device.mjs"
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
@@ -79,4 +80,5 @@ server.registerTool('run_tests', {
   description: 'Execute the trusted project’s saved Blood tests and return exit code and output.',
   inputSchema: {}
 }, (_, { signal }) => run(['test'], signal))
+if (process.argv.length > 5) registerDevice(server, process.argv[5], process.argv[6], packageFor(root, local))
 await server.connect(new StdioServerTransport())
