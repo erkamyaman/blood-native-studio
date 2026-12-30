@@ -108,7 +108,7 @@ fn studio_shell() -> Shell {
         sizes:[1320, 820, 980, 590],
         colors:[0x101115, 0x17181E, 0xA3A7B8, 0xFF506A, 0x2A2D36, 0x1D1F27, 0x15161C, 0x432431, 0x7BDFB0],
         welcome:["Blood Native Studio", "Build a Plasma app", "Create a starter or open a project containing src/package.blood.", "New project", "Open folder…"],
-        groups:["EXPLORER","Source","Configuration","WORKSPACE","Plasma","Blood 0.0.27","UTF-8"],
+        groups:["EXPLORER","Source","Configuration","WORKSPACE","Plasma","Blood 0.0.28","UTF-8"],
         shortcut:[
             ["Design screen","paintbrush", "design","⇧⌘D"],
             ["Ask AI","sparkles", "assistant","⇧⌘K"],

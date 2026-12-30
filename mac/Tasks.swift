@@ -27,7 +27,7 @@ struct Tasks {
                              appropriateFor: nil, create: true)
         .appendingPathComponent("Blood Native Studio/Runtimes", isDirectory: true)
       try fm.createDirectory(at: cache, withIntermediateDirectories: true)
-      let target = cache.appendingPathComponent("de33a32-alpha1", isDirectory: true)
+      let target = cache.appendingPathComponent("d40cfdc-alpha1", isDirectory: true)
       if !fm.fileExists(atPath: target.path) {
         let staged = cache.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: staged) }
@@ -40,7 +40,7 @@ struct Tasks {
                        fm.homeDirectoryForCurrentUser.appendingPathComponent(".blood/bin/blood").path]
         + search.map { String($0) + "/blood" } + ["/opt/homebrew/bin/blood", "/usr/local/bin/blood"]
       guard let compiler = compilers.first(where: { fm.isExecutableFile(atPath: $0) }) else {
-        throw NSError(domain: "Studio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Install Blood 0.0.27 in ~/.blood/bin and reopen Studio."])
+        throw NSError(domain: "Studio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Install Blood 0.0.28 in ~/.blood/bin and reopen Studio."])
       }
       paths = [target.path, compiler, node]
       return
@@ -108,7 +108,7 @@ struct Tasks {
         try fm.copyItem(
           at: runtime.appendingPathComponent("blood/native"),
           to: temp.appendingPathComponent(".blood-native/native"))
-        try #"Workspace { members: ["src", ".blood-native/native"], toolchain: "0.0.27" }"#.write(
+        try #"Workspace { members: ["src", ".blood-native/native"], toolchain: "0.0.28" }"#.write(
           to: temp.appendingPathComponent("workspace.blood"), atomically: true, encoding: .utf8)
       } catch {
         try? fm.removeItem(at: temp)

@@ -8,9 +8,9 @@
 </h1>
 
 <p align="center"><b>Design a screen. Run it on iOS and Android. Turn a bug into a test.</b></p>
-<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
+<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="docs/studio.mp4">Watch the demo (39s)</a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
 <p align="center">
-<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.27"></a>
+<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.28"></a>
 <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license"></a>
 <a href="#try-it"><img src="assets/badges/status.svg" alt="Early alpha"></a>
 </p>
@@ -21,11 +21,11 @@ Blood Native Studio is a desktop editor for building iOS and Android apps with [
 
 [Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Linux-x86_64.AppImage)
 
-**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes the Plasma runtime. Install Blood 0.0.27 in `~/.blood/bin`, Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
+**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes the Plasma runtime. Install Blood 0.0.28 in `~/.blood/bin`, Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
 
 **Windows and Linux** have an early editor. Extract the entire Windows ZIP and run `Studio.exe`. On Linux run `chmod +x Studio-Linux-x86_64.AppImage` and open it. The AppImage was tested on Ubuntu 24.04 using `--appimage-extract-and-run`. Compatibility with older distributions varies.
 
-To check or test an existing workspace, install Blood 0.0.27 on your PATH. Verify needs Node 24 and `BLOOD_NATIVE` pointing to your Blood Native checkout. Only run projects you trust. Live device previews, on-save automation and the bundled MCP server currently require the Mac app.
+To check or test an existing workspace, install Blood 0.0.28 on your PATH. Verify needs Node 24 and `BLOOD_NATIVE` pointing to your Blood Native checkout. Only run projects you trust. Live device previews, on-save automation and the bundled MCP server currently require the Mac app.
 
 [Studio guide](https://blood-native.org/guide/studio/) · [Release notes and checksums](https://github.com/erkamyaman/blood-native-studio/releases/tag/v0.1.0-alpha.1)
 
@@ -35,11 +35,11 @@ To check or test an existing workspace, install Blood 0.0.27 on your PATH. Verif
 
 ## Try it
 
-To build the Mac app from source, use an Apple Silicon Mac with Xcode, a simulator runtime, [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Python 3 and Node.js 24. Studio uses a local Blood Native checkout. From this repository, run the following if you don't already have that checkout.
+To build the Mac app from source, use an Apple Silicon Mac with Xcode, a simulator runtime, [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28), Python 3 and Node.js 24. Studio uses a local Blood Native checkout. From this repository, run the following if you don't already have that checkout.
 
 ```sh
 git clone https://github.com/erkamyaman/blood-native.git ../blood-native
-git -C ../blood-native checkout de33a32c107bd8bdddcf634cef0750146446350d
+git -C ../blood-native checkout d40cfdca297fcbf9ca1675bc4c89c8c7d48e4b05
 ```
 
 ```sh
@@ -60,7 +60,7 @@ The preview repeatedly captures the selected simulator or emulator screen. It ca
 
 Install the Android SDK through Android Studio. Select Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Emulator, an ARM64 system image, NDK 27.3.13750724 and JDK 21. Use Device Manager to start an emulator. The sidebar refresh button lists online emulators and excludes physical phones. Select one explicitly if several are running.
 
-Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android Studio app and Homebrew. For a custom installation, export `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` before running `./build.sh`. See [Plasma setup](https://github.com/erkamyaman/blood-native/tree/de33a32c107bd8bdddcf634cef0750146446350d/standalone).
+Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android Studio app and Homebrew. For a custom installation, export `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` before running `./build.sh`. See [Plasma setup](https://github.com/erkamyaman/blood-native/tree/d40cfdca297fcbf9ca1675bc4c89c8c7d48e4b05/standalone).
 
 ![The same generated Focus screen running on an Android emulator](docs/android.png)
 
@@ -74,7 +74,7 @@ Open `src/main.blood` in a starter project and click **Design**. Add titles, tex
 
 ## Find a bug before building
 
-The [Inbox example](https://github.com/erkamyaman/blood-native/tree/de33a32c107bd8bdddcf634cef0750146446350d/packages/blood-native/tests/verify-navigation) has a deliberate bug. Open a message, go back and the title reads “Unavailable”. Try it on a disposable copy.
+The [Inbox example](https://github.com/erkamyaman/blood-native/tree/d40cfdca297fcbf9ca1675bc4c89c8c7d48e4b05/packages/blood-native/tests/verify-navigation) has a deliberate bug. Open a message, go back and the title reads “Unavailable”. Try it on a disposable copy.
 
 ```sh
 demo="$(mktemp -d)/inbox"
@@ -86,7 +86,7 @@ Click **Verify**. In this example it finds the two taps on both platforms. Click
 
 ![A two-tap failure with a generated regression test](docs/verify.png)
 
-Verify searches a bounded set of interactions in Blood's iOS and Android test environments. It checks view structure and uses `verify.json` if present. Use **Studio Tools → Create or Open Verify Rule** to describe an expected label. Inconclusive means the search ran out of room or could not reach the condition. A reproducible failure writes `src/verified_regression_tests.blood`. Keep that test. Move it to another source filename before generating a different regression. [How the verifier works](https://github.com/erkamyaman/blood-native/blob/de33a32c107bd8bdddcf634cef0750146446350d/docs/VERIFY.md).
+Verify searches a bounded set of interactions in Blood's iOS and Android test environments. It checks view structure and uses `verify.json` if present. Use **Studio Tools → Create or Open Verify Rule** to describe an expected label. Inconclusive means the search ran out of room or could not reach the condition. A reproducible failure writes `src/verified_regression_tests.blood`. Keep that test. Move it to another source filename before generating a different regression. [How the verifier works](https://github.com/erkamyaman/blood-native/blob/d40cfdca297fcbf9ca1675bc4c89c8c7d48e4b05/docs/VERIFY.md).
 
 ## AI and MCP
 
