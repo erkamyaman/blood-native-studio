@@ -30,7 +30,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.27/${{ matrix.file }} -o kit
           echo '${{ matrix.sha }}  kit' | sha256sum -c -
           mkdir toolchain
-          if [[ "$RUNNER_OS" = Windows ]]; then unzip -q kit -d toolchain; else tar -xzf kit -C toolchain; fi
+          if [[ "$RUNNER_OS" = Windows ]]; then python -m zipfile -e kit toolchain; else tar -xzf kit -C toolchain; fi
           compiler=$(find "$PWD/toolchain" -type f \( -name blood -o -name blood.exe \) | head -1)
           test -n "$compiler"
           folder=$(dirname "$compiler")
