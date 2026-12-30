@@ -55,3 +55,13 @@ Use Connect MCP in the sidebar to select a dedicated Android emulator with an op
 4. On Android enable taps. Click each task once and check the count advances from zero to three. Reset should restore zero. Run Test for the generated assertions.
 
 The walkthrough uses automated interactions with the macOS designer, a pointer overlay and shortened build times. The running previews were captured on an iPhone 18 Pro simulator and an Android emulator. The final AI segment is a separate Inbox example.
+
+### Windows and Linux editor revisions
+
+Run Test, switch files or edit the source before it completes, then undo. The old output should remain readable as an outdated result. Verify without a rules file runs the structural checks only and should say **Structure**.
+
+### Upstream Blood editor compatibility
+
+Run `sh tests/upstream-editor.sh /path/to/blood` with Blood 0.0.28 and a trusted [Blood checkout](https://github.com/anomalyco/blood/tree/04b78875cd7b6d81199fea7200745529ff98f8be). The script copies std and pkg to a temporary workspace. It exercises SharedDocument on 10,000 lines, pastes multilingual text, rejects an old Undo request, and checks that a current Undo restores the original bytes.
+
+This is a model test. The distributed desktop editor still uses Tk for text input. The upstream UI package is separate from the release build.

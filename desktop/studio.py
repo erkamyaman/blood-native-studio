@@ -142,7 +142,13 @@ log=tk.Text(output,font=(mono,-13),height=4,bg=panel,fg='#c4c6d1',bd=0,
             highlightthickness=0,padx=18,pady=6,wrap='word')
 
 
+last_result = None
+revision = 0
+
+
 def report(title, content, color=fg):
+    global last_result
+    last_result = None
     status.configure(text=title, fg=color)
     log.configure(state='normal')
     log.delete('1.0', 'end')
@@ -217,11 +223,36 @@ def highlight():
         report('Highlighting unavailable', str(error), accent)
 
 
+def invalidate_result():
+    global revision
+    revision += 1
+    if last_result is not None:
+        title, output = last_result
+        report('Outdated result', title+' (earlier revision)\n'+output, '#ffbc71')
+
+
+def report_result(snapshot, action, code, output):
+    global last_result
+    file, basis, source = snapshot
+    title = f'{action} · {file.name} · exit {code}'
+    try:
+        current = (file == path and revision == basis and text() == source
+                   and file.read_bytes() == source.encode())
+    except OSError:
+        current = False
+    if not current:
+        report('Outdated result', title+' (file changed or switched)\n'+output, '#ffbc71')
+        return
+    report(title, output, accent if code else ui['palette'][1])
+    last_result = (title, output)
+
+
 def changed(_=None):
     global pending
     if not editor.edit_modified():
         return
     editor.edit_modified(False)
+    invalidate_result()
     crumb.configure(text=(path.name if path else 'Untitled.blood')+('     ●' if text()!=saved else ''))
     if pending:
         root.after_cancel(pending)
@@ -251,6 +282,7 @@ def refresh():
 
 def load(value, file=None):
     global path, saved
+    invalidate_result()
     path, saved = file, value
     editor.delete('1.0', 'end')
     editor.insert('1.0', value)
@@ -279,6 +311,8 @@ def save(file):
             raise ValueError('File changed outside Studio. Save as a new file to keep your edits.')
         if choice == 'write':
             file.write_bytes(value.encode())
+    if path != file:
+        invalidate_result()
     saved, path = value, file
     refresh()
     status.configure(text='Saved '+file.name, fg=fg)
@@ -1026,6 +1060,8 @@ def run(event):
         cmd.insert(1, str(Path(runtime).resolve()/'packages/blood-native/bin/blood-native.mjs'))
     if not messagebox.askyesno('Run project code?', str(project)+'\n'+str(cmd)):
         return
+    snapshot = (path, revision, saved)
+    task = 'Structure' if '--structure' in cmd else event.capitalize()
     out = tempfile.TemporaryFile()
     temp = None
     cwd = project
@@ -1041,7 +1077,7 @@ def run(event):
             temp.cleanup()
         out.close()
         raise
-    report(event.capitalize()+' running…', ' '.join(cmd))
+    report(task+' running…', ' '.join(cmd))
     def finish():
         global running
         if running.poll() is None:
@@ -1054,7 +1090,7 @@ def run(event):
         running = None
         if temp:
             temp.cleanup()
-        report(event.capitalize()+' exited '+str(code), result, accent if code else ui['palette'][1])
+        report_result(snapshot, task, code, result)
     finish()
 
 
@@ -1430,7 +1466,32 @@ if '--smoke' in sys.argv:
         dialog.toggle_code()
         dialog.toggle_code()
         dialog.destroy()
+        load(file.read_bytes().decode(),file)
+        root.update()
+        snapshot=(file,revision,text())
+        report_result(snapshot,'Test',0,'ok')
+        assert last_result is not None
+        load(snapshot[2],starter)
+        root.update()
+        report_result(snapshot,'Test',0,'wrong document')
+        assert last_result is None
+        load(snapshot[2],file)
+        root.update()
+        snapshot=(file,revision,text())
+        report_result(snapshot,'Test',0,'ok')
+        editor.insert('end','// edit')
+        root.update()
+        assert last_result is None and status.cget('text')=='Outdated result'
+        editor.edit_undo()
+        root.update()
+        report_result(snapshot,'Test',0,'old run')
+        assert last_result is None
+        load(file.read_bytes().decode(),file)
+        root.update()
+        snapshot=(file,revision,text())
         file.write_bytes(b'external edit')
+        report_result(snapshot,'Structure',0,'old run')
+        assert last_result is None and 'Structure' in log.get('1.0','end')
         try:
             save(file)
         except ValueError:

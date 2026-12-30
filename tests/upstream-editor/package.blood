@@ -1,0 +1,4 @@
+Package {
+    name: "studio_probe"
+    deps: [Dep { name: "ui" }, Dep { name: "ui.doc" }, Dep { name: "ui.authority" }]
+}
