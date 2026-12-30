@@ -30,7 +30,9 @@ The preview repeatedly captures the selected simulator or emulator screen. It ca
 
 Install the Android SDK through Android Studio. Select Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Emulator, an ARM64 system image, NDK 27.3.13750724 and JDK 21. Use Device Manager to start an emulator. The sidebar refresh button lists online emulators and excludes physical phones. Select one explicitly if several are running.
 
-Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android Studio app and Homebrew. For a custom installation, export `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` before running `./build.sh`. See [Plasma setup](https://github.com/erkamyaman/blood-native/tree/de33a32/standalone).
+Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android Studio app and Homebrew. For a custom installation, export `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` before running `./build.sh`. See [Plasma setup](https://github.com/erkamyaman/blood-native/tree/de33a32c107bd8bdddcf634cef0750146446350d/standalone).
+
+![The same generated Focus screen running on an Android emulator](docs/android.png)
 
 ## Design a screen
 
@@ -42,7 +44,7 @@ Open `src/main.blood` in a starter project and click **Design**. Add titles, tex
 
 ## Find a bug before building
 
-The [Inbox example](https://github.com/erkamyaman/blood-native/tree/de33a32/packages/blood-native/tests/verify-navigation) has a deliberate bug. Open a message, go back and the title reads “Unavailable”. Try it on a disposable copy.
+The [Inbox example](https://github.com/erkamyaman/blood-native/tree/de33a32c107bd8bdddcf634cef0750146446350d/packages/blood-native/tests/verify-navigation) has a deliberate bug. Open a message, go back and the title reads “Unavailable”. Try it on a disposable copy.
 
 ```sh
 demo="$(mktemp -d)/inbox"
@@ -54,7 +56,7 @@ Click **Verify**. In this example it finds the two taps on both platforms. Click
 
 ![A two-tap failure with a generated regression test](docs/verify.png)
 
-Verify searches a bounded set of interactions in Blood's iOS and Android test environments. It checks view structure and uses `verify.json` if present. Use **Studio Tools → Create or Open Verify Rule** to describe an expected label. Inconclusive means the search ran out of room or could not reach the condition. A reproducible failure writes `src/verified_regression_tests.blood`. Keep that test. Move it to another source filename before generating a different regression. [How the verifier works](https://github.com/erkamyaman/blood-native/blob/de33a32/docs/VERIFY.md).
+Verify searches a bounded set of interactions in Blood's iOS and Android test environments. It checks view structure and uses `verify.json` if present. Use **Studio Tools → Create or Open Verify Rule** to describe an expected label. Inconclusive means the search ran out of room or could not reach the condition. A reproducible failure writes `src/verified_regression_tests.blood`. Keep that test. Move it to another source filename before generating a different regression. [How the verifier works](https://github.com/erkamyaman/blood-native/blob/de33a32c107bd8bdddcf634cef0750146446350d/docs/VERIFY.md).
 
 ## AI and MCP
 

@@ -36,3 +36,9 @@ Publish the source tree only. Check the chosen license with the project owner. E
 - [Flutter hot reload](https://docs.flutter.dev/tools/hot-reload) preserves state across supported changes. A future Plasma experiment should tap to three, edit a label, reload and assert the count is still three.
 - [Android Studio previews](https://developer.android.com/develop/ui/compose/tooling/previews) show several configurations together. Render the same screen on a narrow device and at a large text size, then check for clipped controls and missing labels.
 - [Device mirroring](https://developer.android.com/studio/run/device) makes the device part of the editing loop. Measure click-to-visible-frame latency before adding gestures or keyboard input.
+
+## Local smoke run
+
+The same generated Focus screen ran from the macOS app on an iPhone 18 Pro simulator running iOS 27.3 and a Pixel 6 ARM64 emulator running Android 15 (API 35). Both launches passed Doctor, Check, Test and Verify. The capture harness received seven iOS frames and six Android frames before export. These counts are not frame rates.
+
+The Android starter counter advanced from zero to one through adb, then to two using a mouse event through Studio's preview. UI Automator confirmed the value. The Inbox test blocked launch on a failed expectation and launched on iOS after a corrected save. MCP reproduced the two-tap bug in both Blood test environments, then verified the repaired app. The two AI command adapters were tested with local stand-ins only.
