@@ -29,7 +29,7 @@ GitHub Actions builds on macOS and checks the command planner, generated screen 
 
 ## Release boundary
 
-Publish the source tree only. Check the chosen license with the project owner. Exclude dist, node_modules, SDK archives, private config, user projects and machine-specific paths. A distributable macOS build still needs relocatable dependencies, signing and notarization.
+Publish the source tree only. Include the [MIT license](../LICENSE) and artwork notices. Exclude dist, node_modules, SDK archives, private config, user projects and machine-specific paths. A distributable macOS build still needs relocatable dependencies, signing and notarization.
 
 ## Next comparisons
 

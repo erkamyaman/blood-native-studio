@@ -15,7 +15,7 @@
 <a href="#try-it"><img src="assets/badges/status.svg" alt="Early alpha"></a>
 </p>
 
-Studio is a macOS editor for [Blood Native Plasma](https://github.com/erkamyaman/blood-native). Build a screen visually, edit the generated Blood code and see the running app beside it.
+Studio is a macOS editor for [Blood Native Plasma](https://github.com/erkamyaman/blood-native). Build a screen visually, edit the generated Blood code and see the running app beside it. Blood runs the editor core and MCP server. Swift connects them to macOS through AppKit.
 
 ![Studio editing a generated Focus mode screen with an iPhone simulator preview](docs/ios.png)
 

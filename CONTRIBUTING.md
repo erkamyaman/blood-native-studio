@@ -14,6 +14,7 @@ After building Studio, run these from the repository root.
 
 ```sh
 blood test studio
+blood test server
 ./tests/tools.sh
 ./tests/android.sh
 ./tests/assistant.sh
