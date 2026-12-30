@@ -31,7 +31,7 @@ root.minsize(780, 500)
 bg, panel, fg, accent, muted, focus, border = (
     ui[k] for k in ('background', 'panel', 'foreground', 'accent', 'muted', 'focus', 'border'))
 root.configure(bg=border)
-sans = font.nametofont('TkDefaultFont').actual('family')
+sans = 'Segoe UI' if os.name=='nt' else 'DejaVu Sans'
 mono = font.nametofont('TkFixedFont').actual('family')
 root.option_add('*Font', (sans, 10))
 
@@ -43,7 +43,7 @@ def label(parent, title, color=muted, size=10, bold=False):
 
 def button(parent, title, callback, primary=False):
     widget = tk.Button(parent, text=title, command=callback, cursor='hand2', relief='flat',
-                       font=(sans, 10, 'bold'), bg=accent if primary else parent['bg'],
+                       font=(sans, -13, 'bold' if primary else 'normal'), bg=accent if primary else parent['bg'],
                        fg=bg if primary else fg, activebackground=focus, activeforeground=accent,
                        highlightthickness=0, bd=0, padx=12, pady=7)
     widget.bind('<Enter>', lambda _: widget.configure(bg=fg if primary else border))
@@ -69,15 +69,15 @@ cursor = label(foot, '', muted, 9)
 cursor.pack(side='right', padx=16)
 status = label(foot, 'Starter screen', fg, 9)
 status.pack(fill='x')
-side = tk.Frame(root, bg=panel, width=202)
+side = tk.Frame(root, bg=panel, width=226)
 side.pack(side='left', fill='y', padx=(0, 1))
 side.pack_propagate(False)
-label(side, 'WORKSPACE', muted, 9, True).pack(fill='x', padx=16, pady=(20, 8))
+label(side, 'Workspace', fg, 10, True).pack(fill='x', padx=16, pady=(20, 8))
 for title, event, key in ui['sidebar']:
     row = tk.Frame(side, bg=panel)
     row.pack(fill='x', padx=5)
     button(row, title, lambda name=event: action(name)).pack(side='left')
-    label(row, key, muted, 8).pack(side='right', padx=6)
+    label(row, key, muted, 8).pack(side='right', padx=12)
 tk.Frame(side, bg=border, height=1).pack(fill='x', padx=16, pady=16)
 project_name = label(side, 'FILES', muted, 9, True)
 project_name.pack(fill='x', padx=16, pady=(0, 8))
@@ -92,7 +92,7 @@ crumb.pack(side='left', padx=16, pady=10)
 label(tab, 'Blood', accent, 9, True).pack(side='right', padx=18)
 output = tk.Frame(root, bg=panel)
 output.pack(side='bottom', fill='x')
-label(output, 'OUTPUT', muted, 9, True).pack(fill='x', padx=16, pady=(10, 3))
+label(output, 'Output', fg, 9, True).pack(fill='x', padx=16, pady=(10, 3))
 log = tk.Text(output, font=(mono, 10), height=4, bg=panel, fg=fg, bd=0,
               highlightthickness=0, padx=18, pady=5, wrap='word')
 
@@ -267,95 +267,258 @@ def designer():
     undo, redo = [], []
     dialog = tk.Toplevel(root, bg=bg)
     dialog.title('Screen designer')
-    dialog.geometry(f'{min(1060,root.winfo_screenwidth()-40)}x{min(680,root.winfo_screenheight()-90)}')
+    dialog.geometry(f'{min(1230,root.winfo_screenwidth()-36)}x{min(816,root.winfo_screenheight()-80)}')
+    dialog.minsize(820,550)
     dialog.transient(root)
-    top = tk.Frame(dialog, bg=panel)
-    top.pack(fill='x', pady=(0, 1))
-    label(top, 'Screen designer', fg, 13, True).pack(side='left', padx=16, pady=14)
-    left = tk.Frame(dialog, bg=panel)
-    left.pack(side='left', fill='y')
-    right = tk.Frame(dialog, bg=panel)
-    right.pack(side='right', fill='y')
-    label(left, 'ADD CONTROL', muted, 9, True).pack(anchor='w', padx=14, pady=12)
-    grid = tk.Frame(left, bg=panel)
-    grid.pack(fill='x', padx=10)
-    for i, name in enumerate(ui['controls']):
-        button(grid, name, lambda k=i: edit('add', k)).grid(row=i//2, column=i%2, sticky='ew')
-    label(left, 'LAYERS   /   DRAG TO REORDER', muted, 9, True).pack(anchor='w', padx=14, pady=12)
-    layers = tk.Listbox(left, bg=panel, fg=fg, bd=0, highlightthickness=0, width=25,
-                        selectbackground=focus, selectforeground=accent, exportselection=False)
-    layers.pack(fill='both', expand=True, padx=10, pady=(0,12))
-    label(right, 'INSPECTOR', muted, 9, True).pack(anchor='w', padx=14, pady=12)
-    kind = label(right, '', fg, 15, True)
-    kind.pack(anchor='w', padx=14)
-    caption = tk.Entry(right, bg=bg, fg=fg, insertbackground=accent, width=23, relief='flat')
-    caption.pack(fill='x', padx=14, pady=14, ipady=7)
-    size = tk.Spinbox(right, from_=12, to=40, width=6, state='readonly', readonlybackground=bg,
-                      fg=fg, command=lambda: edit('style', size=int(size.get())))
-    size.pack(anchor='w', padx=14)
-    colors = tk.Frame(right, bg=panel)
-    colors.pack(anchor='w', padx=12, pady=14)
-    for i, color in enumerate(ui['palette']):
-        tk.Button(colors, bg=color, width=2, relief='flat',
-                  command=lambda k=i: edit('style', tint=k)).pack(side='left', padx=2)
-    for title, op, i in [('Move up','arrange',0),('Move down','arrange',1),
-                         ('Duplicate','duplicate',0),('Remove','arrange',2)]:
-        button(right, title, lambda a=op,b=i: edit(a,b)).pack(fill='x', padx=10, pady=2)
-    note = label(dialog, '', muted, 9)
-    note.pack(side='bottom', pady=12)
-    canvas = tk.Canvas(dialog, bg=bg, highlightthickness=0, width=300)
-    rail = tk.Scrollbar(dialog, command=canvas.yview)
-    rail.pack(side='right', fill='y')
-    canvas.configure(yscrollcommand=rail.set)
-    canvas.pack(fill='both', expand=True, padx=12, pady=10)
-    code = tk.Text(dialog, bg=bg, fg=fg, font=(mono,10), width=35, wrap='none')
+    dialog.configure(bg=border)
+    violet = '#b6a6ff'
+    line = '#363741'
+    surface = '#24252e'
+    paper = '#111217'
+    def box(c,x,y,w,h,r,color,stroke='',tag=()):
+        r = min(r,w/2,h/2)
+        return c.create_polygon(x+r,y,x+w-r,y,x+w,y,x+w,y+r,x+w,y+h-r,x+w,y+h,
+            x+w-r,y+h,x+r,y+h,x,y+h,x,y+h-r,x,y+r,x,y,smooth=True,splinesteps=16,
+            fill=color,outline=stroke,tags=tag)
+    def title(parent,value,px=13,bold=False,color=fg):
+        return tk.Label(parent,text=value,bg=parent['bg'],fg=color,anchor='w',bd=0,
+                        font=(sans,-px,'bold' if bold else 'normal'))
+    def rule(parent):
+        tk.Frame(parent,bg=border,height=1).pack(fill='x',pady=14)
+    def chip(parent,text,fn,width,primary=False,ink=fg,fill=surface):
+        c = tk.Canvas(parent,width=width,height=32,highlightthickness=0,bg=parent['bg'],
+                      cursor='hand2',takefocus=1)
+        shape = box(c,1,1,width-2,30,7,accent if primary else fill)
+        message = c.create_text(width/2,16,text=text,font=(sans,-12,'bold' if primary else 'normal'),
+                                fill=bg if primary else ink)
+        def activate(e):
+            command(fn)
+            return 'break'
+        for ev in ('<ButtonRelease-1>','<Return>','<space>'):
+            c.bind(ev,activate)
+        c.bind('<FocusIn>',lambda _: c.itemconfigure(shape,outline=violet))
+        c.bind('<FocusOut>',lambda _: c.itemconfigure(shape,outline=''))
+        c.bind('<Enter>',lambda _:c.itemconfigure(shape,fill='#ff8295' if primary else '#383944'))
+        c.bind('<Leave>',lambda _:c.itemconfigure(shape,fill=accent if primary else fill))
+        c.set_text=lambda value:c.itemconfigure(message,text=value)
+        return c
+    top = tk.Frame(dialog,bg=panel,height=56)
+    top.pack(fill='x',pady=(0,1))
+    top.pack_propagate(False)
+    title(top,'  ◆',20,True,accent).pack(side='left',padx=(8,7))
+    title(top,'Studio',16,True).pack(side='left')
+    title(top,'  /  Screen designer',13,False,muted).pack(side='left')
+    chip(top,'Use screen  →',lambda:apply(),118,True).pack(side='right',padx=(4,14))
+    code_btn = chip(top,'‹ ›   Blood code',lambda:toggle(),112)
+    code_btn.pack(side='right',padx=4)
+    play_btn = chip(top,'▶   Try screen',lambda:play(),110,ink=violet)
+    play_btn.pack(side='right',padx=4)
+    chip(top,'↷  Redo',lambda:history(redo,undo),70,fill=panel).pack(side='right',padx=(0,12))
+    chip(top,'↶  Undo',lambda:history(undo,redo),70,fill=panel).pack(side='right')
+    left = tk.Frame(dialog,bg=panel,width=238)
+    left.pack(side='left',fill='y',padx=(0,1))
+    left.pack_propagate(False)
+    right = tk.Frame(dialog,bg=panel,width=232)
+    right.pack(side='right',fill='y',padx=(1,0))
+    right.pack_propagate(False)
+    title(left,'Components',14,True).pack(anchor='w',padx=16,pady=(19,13))
+    grid = tk.Frame(left,bg=panel)
+    grid.pack(anchor='w',padx=12)
+    icons = ['T','≡','◉','▭','☑','◔','↺','▤']
+    for i,name in enumerate(ui['controls']):
+        c=chip(grid,'',lambda j=i:edit('add',j),103,fill='#21222b')
+        c.create_text(17,16,text=icons[i],font=(sans,-15,'bold'),fill=violet)
+        c.create_text(32,16,text=name,anchor='w',font=(sans,-12),fill=fg)
+        c.grid(row=i//2,column=i%2,padx=2,pady=2)
+    rule(left)
+    title(left,'Layers',14,True).pack(anchor='w',padx=16)
+    title(left,'Drag to reorder',11,False,muted).pack(anchor='w',padx=16,pady=(4,10))
+    templates=tk.Frame(left,bg=panel)
+    templates.pack(side='bottom',pady=12)
+    chip(templates,'Blank',lambda:change(dict(items=[],selected=0)),93).pack(side='left',padx=3)
+    chip(templates,'Sample',lambda:change(dict(items=ui['form'],selected=0)),93).pack(side='left',padx=3)
+    layers = tk.Listbox(left,bg=panel,fg='#d2d2dd',bd=0,highlightthickness=0,
+                        font=(sans,-13),selectborderwidth=7,relief='flat',activestyle='none',
+                        selectbackground='#393149',selectforeground='#e5ddff',exportselection=False)
+    layers.pack(fill='both',expand=True,padx=10,pady=(0,12))
+    title(right,'Properties',14,True).pack(anchor='w',padx=16,pady=(19,0))
+    rule(right)
+    kind = title(right,'',15,True,violet)
+    kind.pack(anchor='w',padx=16)
+    title(right,'Caption',12,False,muted).pack(anchor='w',padx=16,pady=(18,6))
+    caption=tk.Entry(right,bg=paper,fg=fg,insertbackground=fg,relief='flat',font=(sans,-13),
+                     highlightthickness=1,highlightcolor=violet,highlightbackground=line)
+    caption.pack(fill='x',padx=16,ipady=8)
+    sizes=tk.Frame(right,bg=panel)
+    sizes.pack(fill='x',padx=16,pady=(14,18))
+    title(sizes,'Text size',12,False,muted).pack(side='left')
+    def resize(delta):
+        if state['items']:
+            edit('style',size=max(12,min(40,state['items'][state['selected']]['size']+delta)))
+    chip(sizes,'+',lambda:resize(1),31).pack(side='right')
+    size=title(sizes,'',13,True)
+    size.pack(side='right',padx=10)
+    chip(sizes,'−',lambda:resize(-1),31).pack(side='right')
+    color_label=title(right,'',12,False,muted)
+    color_label.pack(anchor='w',padx=16)
+    colors=tk.Canvas(right,height=38,width=202,bg=panel,highlightthickness=0,cursor='hand2')
+    colors.pack(pady=(5,0))
+    for i,color in enumerate(ui['palette']):
+        x=20+40*i
+        colors.create_oval(x-11,8,x+11,30,fill=color,outline='',tags='tone'+str(i))
+        colors.tag_bind('tone'+str(i),'<Button-1>',lambda e,j=i:edit('style',tint=j))
+    rule(right)
+    title(right,'Layer actions',13,True).pack(anchor='w',padx=16,pady=(0,10))
+    actions=tk.Frame(right,bg=panel)
+    actions.pack()
+    for j,(name,op,i) in enumerate([('↑   Up','arrange',0),('↓   Down','arrange',1),
+                                   ('Duplicate','duplicate',0),('Remove','arrange',2)]):
+        chip(actions,name,lambda a=op,b=i:edit(a,b),96,ink=accent if j==3 else fg).grid(
+            row=j//2,column=j%2,padx=3,pady=3)
+    hint=title(right,'',12,False,muted)
+    hint.configure(wraplength=190,justify='left')
+    hint.pack(anchor='w',padx=16,pady=20)
+    stage=tk.Frame(dialog,bg=paper)
+    stage.pack(fill='both',expand=True)
+    note=title(stage,'',12,False,muted)
+    note.pack(side='bottom',pady=12)
+    canvas=tk.Canvas(stage,bg=paper,highlightthickness=0,width=260)
+    canvas.pack(fill='both',expand=True)
+    code=tk.Text(stage,bg=bg,fg=fg,font=(mono,-13),width=30,wrap='word',padx=16,pady=14,
+                 highlightthickness=0,bd=0)
+    testing=False
+    checked=set()
+    taps=0
+    def play():
+        nonlocal testing,taps
+        if code.winfo_manager():
+            toggle()
+        testing=not testing
+        checked.clear()
+        taps=0
+        play_btn.set_text('■   Edit screen' if testing else '▶   Try screen')
+        draw()
+    def touch(i):
+        nonlocal taps
+        if not testing:
+            edit('select',i)
+            return
+        k=state['items'][i]['kind']
+        if k in ('Task','Switch'):
+            checked.symmetric_difference_update([i])
+        elif k=='Reset':
+            checked.difference_update([j for j in checked if state['items'][j]['kind']=='Task'])
+        elif k=='Button':
+            taps+=1
+        draw()
     def draw():
         layers.delete(0,'end')
         canvas.delete('all')
-        items = state['items']
-        idx = state['selected']
-        current = items[idx] if items else None
+        items=state['items']
+        idx=state['selected']
+        current=items[idx] if items else None
         caption.delete(0,'end')
         caption.insert(0,current['caption'] if current else '')
-        kind.configure(text=current['kind'] if current else 'Add a control')
-        size.configure(state='normal')
-        size.delete(0,'end')
-        size.insert(0,str(current['size'] if current else 16))
-        size.configure(state='readonly')
-        y = 20
-        width = min(380,max(200,canvas.winfo_width()-24))
-        x = (canvas.winfo_width()-width)/2
-        nested = False
-        count = sum(it['kind']=='Task' for it in items)
+        kind.configure(text=(icons[ui['controls'].index(current['kind'])]+'   '+current['kind']) if current else 'Choose a component')
+        size.configure(text=str(current['size']) if current else '–')
+        colors.delete('ring')
+        color_label.configure(text='Color')
+        if current:
+            x=20+40*current['tint']
+            colors.create_oval(x-15,4,x+15,34,outline=fg,width=2,tags='ring')
+            color_label.configure(text='Color                '+ui['palette'][current['tint']].upper())
+        hint.configure(text={'Task':'Tap in Try screen to check this item off.',
+                             'Progress':'Counts completed tasks on this screen.',
+                             'Reset':'Clears the checkmarks on every task.',
+                             'Section':'Groups the layers below it until the next section.',
+                             'Button':'Each tap increments the screen counter.',
+                             'Switch':'Starts on. Try screen lets you toggle it.'}.get(kind.cget('text').split('   ')[-1],''))
+        w,h=canvas.winfo_width(),canvas.winfo_height()
+        if w<100 or h<100:
+            return
+        for x in range(w//2%20,w,20):
+            for y in range(10,h,20):
+                canvas.create_line(x,y,x+2,y,fill='#2b2c36')
+        width=min(350,w-44,max(268,int((h-46)*.51)))
+        x=(w-width)//2
+        start=24
+        height=max(450,min(h-48,int(width*2.04)))
+        end=start+height
+        shell=box(canvas,x-7,start-7,width+14,height+14,42,'#292a32','#555662')
+        face=box(canvas,x,start,width,height,36,'#08090d','#060608')
+        canvas.create_text(x+29,start+22,text='9:41',anchor='w',fill=fg,font=(sans,-11,'bold'))
+        canvas.create_oval(w/2-6,start+15,w/2+6,start+27,fill='#191a23',outline='#22232a')
+        for j in range(4):
+            canvas.create_line(x+width-70+j*4,start+26,x+width-70+j*4,start+23-j*2,width=2,fill=fg)
+        box(canvas,x+width-49,start+18,17,8,2,fg)
+        y=start+62
+        nested=False
+        total=sum(it['kind']=='Task' for it in items)
+        done=sum(items[j]['kind']=='Task' for j in checked)
+        def close_section(y):
+            b=box(canvas,x+17,section_top,width-34,y-section_top+5,17,'#1b1c22')
+            canvas.tag_raise(b,face)
         for i,it in enumerate(items):
-            k = it['kind']
-            title = it['caption']
-            layers.insert('end', '  '+k+'   '+title[:14])
+            k=it['kind']
+            text=it['caption']
             if k=='Section':
-                nested = True
-                y += 10
-            indent = 16 if nested and k!='Section' else 0
-            tint = ui['palette'][it['tint']]
-            solid = k in ('Button','Reset')
-            title = {'Switch':'◉  ', 'Task':'○  '}.get(k,'')+title
+                if nested:
+                    close_section(y)
+                    y+=19
+                nested=True
+                section_top=y
+                y+=15
+            ico=icons[ui['controls'].index(k)]
+            layers.insert('end',('    ' if nested and k!='Section' else '')+ico+'    '+(text[:18] or k))
+            tint=ui['palette'][it['tint']]
+            buttonlike=k in ('Button','Reset','Task')
+            solid=k in ('Button','Reset') or (k=='Task' and i in checked)
             if k=='Progress':
-                title += f'   0 / {count}'
-            tag = 'item'+str(i)
-            start = x+indent
-            content = canvas.create_text(start+14,y+12,text=title,anchor='nw',width=width-indent-28,
-                                         font=(sans,round(it['size']*.72),'bold' if k!='Text' else 'normal'),
-                                         fill=bg if solid else tint,tags=tag)
-            bottom = canvas.bbox(content)[3]+12
-            rect = canvas.create_rectangle(start,y,x+width,bottom,fill=tint if solid else panel,
-                                           outline=accent if i==idx else border,width=2,tags=tag)
+                text+=f'  {done} / {total}'
+            if k=='Task':
+                text=('✓   ' if i in checked else '○   ')+text
+            a=x+(32 if nested else 20)
+            b=w-a
+            tag='item'+str(i)
+            pad=13 if buttonlike else 4
+            content=canvas.create_text(w/2 if buttonlike else a,y+pad,anchor='n' if buttonlike else 'nw',
+                text=text or ' ',fill=paper if solid else fg if k=='Task' else tint,
+                width=max(50,b-a-(52 if k=='Switch' else 16)),tags=tag,
+                font=(sans,-max(11,round(it['size']*width/385)),'normal' if k=='Text' else 'bold'))
+            bottom=canvas.bbox(content)[3]+pad
+            rect=box(canvas,a,y,b-a,bottom-y,12,tint if solid else '#242631' if buttonlike else '#1b1c22' if nested else '#08090d',tag=tag)
             canvas.tag_lower(rect,content)
-            canvas.tag_bind(tag,'<Button-1>',lambda e,j=i: edit('select',j))
-            y = bottom + 10
-        canvas.configure(scrollregion=(0,0,canvas.winfo_width(),y))
+            if k=='Switch':
+                cy=(y+bottom)/2
+                box(canvas,b-40,cy-11,40,22,11,tint if i not in checked else line,tag=tag)
+                cx=b-11 if i not in checked else b-29
+                canvas.create_oval(cx-8,cy-8,cx+8,cy+8,fill=fg,outline='',tags=tag)
+            if i==idx and not testing:
+                canvas.create_rectangle(a-4,y-4,b+4,bottom+4,outline=violet,tags=tag)
+                for xx in (a-4,b+4):
+                    for yy in (y-4,bottom+4):
+                        canvas.create_rectangle(xx-2,yy-2,xx+2,yy+2,fill=paper,outline=violet)
+            canvas.tag_bind(tag,'<Button-1>',lambda e,j=i:touch(j))
+            y=bottom+15
+        if nested:
+            close_section(y)
+            y+=18
+        if any(it['kind']=='Button' for it in items):
+            canvas.create_text(x+22,y+8,text=f'Taps  {taps}',anchor='w',fill=fg,font=(sans,-13))
+            y+=28
+        if not items:
+            canvas.create_text(w/2,start+height/2,text='Add your first component',fill=muted,font=(sans,-14))
+        if y+36>end:
+            end=y+36
+            for shape,pad,r in [(shell,7,42),(face,0,36)]:
+                coords=canvas.coords(shape)
+                canvas.coords(shape,*[v+(end-start-height) if j%2 and v>start+height/2 else v for j,v in enumerate(coords)])
+        box(canvas,w/2-48,end-16,96,4,2,'#dddde3')
+        canvas.configure(scrollregion=(0,0,w,max(h,end+22)))
         if items:
             layers.selection_set(idx)
             layers.see(idx)
-        note.configure(text='Design preview   /   '+str(len(items))+' layers' if items else 'Choose a control or load Sample')
+        note.configure(text='Interactive mockup    ·    Tap the controls' if testing else f'Design preview    ·    {len(items)} layers')
         if code.winfo_manager():
             code.configure(state='normal')
             code.delete('1.0','end')
@@ -363,7 +526,11 @@ def designer():
                 code.insert('1.0',generate(items))
             code.configure(state='disabled')
     def change(next_state, record=True):
-        nonlocal state
+        nonlocal state,testing,taps
+        checked.clear()
+        taps=0
+        testing=False
+        play_btn.set_text('▶   Try screen')
         if record and state != next_state:
             undo.append(state)
             del undo[:-80]
@@ -401,14 +568,19 @@ def designer():
     def toggle():
         if code.winfo_manager():
             code.pack_forget()
-            canvas.pack(fill='both',expand=True,padx=12,pady=10)
-            rail.configure(command=canvas.yview)
+            canvas.pack(fill='both',expand=True)
+            code_btn.set_text('‹ ›   Blood code')
         else:
+            if testing:
+                play()
             canvas.pack_forget()
             code.pack(fill='both',expand=True)
-            rail.configure(command=code.yview)
-            code.configure(yscrollcommand=rail.set)
+            code_btn.set_text('Design')
         draw()
+    def scroll_canvas(e):
+        canvas.yview_scroll(-1 if e.num==4 or e.delta>0 else 1,'units')
+    for event in ('<MouseWheel>','<Button-4>','<Button-5>'):
+        canvas.bind(event,scroll_canvas)
     def apply():
         rename()
         if not state['items'] or text()!=original:
@@ -425,11 +597,10 @@ def designer():
     def command(fn):
         rename()
         fn()
-    for title,fn in [('Use screen',apply),('Blood code',toggle),('Redo',lambda: history(redo,undo)),
-                     ('Undo',lambda: history(undo,redo)),('Sample',lambda: change(dict(items=ui['form'],selected=0))),
-                     ('Blank',lambda: change(dict(items=[],selected=0)))]:
-        button(top,title,lambda f=fn: command(f),title=='Use screen').pack(side='right',padx=3)
-    size.bind('<ButtonPress-1>',rename)
+    dialog.play = play
+    dialog.touch = touch
+    dialog.checked = checked
+    dialog.toggle_code = toggle
     dialog.bind('<Escape>',lambda _: dialog.destroy())
     dialog.wait_visibility()
     dialog.grab_set()
@@ -873,7 +1044,7 @@ if '--smoke' in sys.argv:
         dialog.edit_layer('caption',text='Packed')
         dialog.edit_layer('add',6)
         dialog.edit_layer('caption',text='Reset list')
-        dialog.update_idletasks()
+        dialog.update()
         source = generate(dialog.get_items())
         assert 'Boarding pass' in source and 'done2: bool' in source
         assert restore(source)==dialog.get_items()
@@ -885,6 +1056,14 @@ if '--smoke' in sys.argv:
         if os.environ.get('STUDIO_CAPTURE'):
             dialog.update()
             subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-design.png')],check=True)
+        dialog.play()
+        dialog.touch(2)
+        assert dialog.checked=={2}
+        dialog.touch(5)
+        assert not dialog.checked
+        dialog.play()
+        dialog.toggle_code()
+        dialog.toggle_code()
         dialog.destroy()
         file.write_bytes(b'external edit')
         try:
