@@ -376,10 +376,17 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter {
         $0.pathExtension == "json" || $0.pathExtension == "name"
       }
-    let paths = Set(candidates.map { $0.resolvingSymlinksInPath() }.filter {
-      $0.path.hasPrefix(dir.path + "/") &&
-        (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-    }.map { String($0.path.dropFirst(dir.path.count + 1)) }).sorted()
+    let prefix = dir.path + "/"
+    var relativePaths = Set<String>()
+    for candidate in candidates {
+      let resolved = candidate.resolvingSymlinksInPath()
+      guard resolved.path.hasPrefix(prefix),
+        let values = try? resolved.resourceValues(forKeys: [.isRegularFileKey]),
+        values.isRegularFile == true
+      else { continue }
+      relativePaths.insert(String(resolved.path.dropFirst(prefix.count)))
+    }
+    let paths = relativePaths.sorted()
     guard let names: [String] = try? Blood.project.decode(paths) else {
       log.string = "Missing src/package.blood"
       return
