@@ -6,9 +6,21 @@ pub struct Plan {
     args: Vec<str>
 }
 
-fn plan(action: str, target: str, path: str) -> Option<Plan> {
+fn plan(action: str, target: str, path: str, device: str) -> Option<Plan> {
     if target != "ios" && target != "android" { return .None }
+    if target == "android" && (action == "run" || action == "snapshot") {
+        if !device.starts_with("emulator-") || device.len() <= 9 { return .None }
+        for i in 9..device.len() {
+            let b = device.byte(i)
+            if b < 48u8 || b > 57u8 { return .None }
+        }
+        if action == "snapshot" {
+            return .Some(Plan { tool: "adb", args: ["-s", device.clone(), "exec-out", "screencap", "-p"] })
+        }
+        return .Some(Plan { tool: "plasma", args: ["run", "android", path.clone(), device.clone()] })
+    }
     match action {
+        "snapshot" => .Some(Plan { tool: "xcrun", args: ["simctl", "io", "booted", "screenshot", "--type=jpeg", "-"] })
         "doctor" => .Some(Plan { tool: "plasma", args: ["doctor", target.clone()] })
         "create" => .Some(Plan { tool: "plasma", args: ["create", path.clone()] })
         "run" => .Some(Plan { tool: "plasma", args: ["run", target.clone(), path.clone()] })
@@ -16,7 +28,8 @@ fn plan(action: str, target: str, path: str) -> Option<Plan> {
             let platform = if target == "ios" { "ios-sim" } else { "android" }
             .Some(Plan { tool: "plasma", args: ["build", platform, path.clone()] })
         }
-        "verify" => .Some(Plan { tool: "node", args: ["verify", "--structure", "--project", path.clone()] })
+        "verify" => .Some(Plan { tool: "node", args: ["verify", "--project", path.clone()] })
+        "structure" => .Some(Plan { tool: "node", args: ["verify", "--structure", "--project", path.clone()] })
         "test" => .Some(Plan { tool: "blood", args: ["test", "app"] })
         "check" => .Some(Plan { tool: "blood", args: ["check", "app"] })
         _ => .None
@@ -28,8 +41,8 @@ pub fn main() -> u8 {
         provide { std.sys.Host } {
             provide { std.os.Argv } {
                 let args = std.os.args()
-                if args.len() != 3 { return 2u8 }
-                match plan(args[0], args[1], args[2]) {
+                if args.len() != 4 { return 2u8 }
+                match plan(args[0], args[1], args[2], args[3]) {
                     .Some(p) => {
                         let _ = std.os.print(std.json.encode(p)) ?? ()
                         0u8
@@ -42,26 +55,60 @@ pub fn main() -> u8 {
 }
 
 test "simulator builds and runs use different targets" {
-    let b = plan("build", "ios", "/My App") ?? Plan { tool: "", args: [] }
+    let b = plan("build", "ios", "/My App", "") ?? Plan { tool: "", args: [] }
     assert b.args[1] == "ios-sim"
     assert b.args[2] == "/My App"
-    let r = plan("run", "ios", "a") ?? Plan { tool: "", args: [] }
+    let r = plan("run", "ios", "a", "") ?? Plan { tool: "", args: [] }
     assert r.args[1] == "ios"
 }
 test "reject unsupported actions and platforms" {
-    assert plan("deploy", "ios", "") is .None
-    assert plan("build", "watch", "") is .None
+    assert plan("deploy", "ios", "", "") is .None
+    assert plan("build", "watch", "", "") is .None
 }
 
 test "android uses the plasma android build" {
-    let b = plan("build", "android", "/a") ?? Plan { tool: "", args: [] }
+    let b = plan("build", "android", "/a", "") ?? Plan { tool: "", args: [] }
     assert b.tool == "plasma"
     assert b.args[1] == "android"
 }
 
 test "verification keeps project paths as one argument" {
-    let v = plan("verify", "android", "/My Project") ?? Plan { tool: "", args: [] }
+    let v = plan("structure", "android", "/My Project", "") ?? Plan { tool: "", args: [] }
     assert v.args.len() == 4
     assert v.args[1] == "--structure"
     assert v.args[3] == "/My Project"
+}
+
+test "verify lets the CLI load the project rules" {
+    let v = plan("verify", "ios", "/My Project", "") ?? Plan { tool: "", args: [] }
+    assert v.args.len() == 3
+    assert v.args[1] == "--project"
+    assert v.args[2] == "/My Project"
+}
+
+test "android runs and screenshots point at the same emulator" {
+    let run = plan("run", "android", "/A B", "emulator-5554") ?? Plan { tool: "", args: [] }
+    let snap = plan("snapshot", "android", "/A B", "emulator-5554") ?? Plan { tool: "", args: [] }
+    assert run.args[2] == "/A B"
+    assert run.args[3] == "emulator-5554"
+    assert snap.tool == "adb"
+    assert snap.args[0] == "-s"
+    assert snap.args[1] == run.args[3]
+    assert snap.args[2] == "exec-out"
+    assert snap.args[3] == "screencap"
+    assert snap.args[4] == "-p"
+}
+
+test "no implicit Android device and no physical phone" {
+    assert plan("run", "android", "/a", "") is .None
+    assert plan("run", "android", "/a", "emulator-") is .None
+    assert plan("snapshot", "android", "/a", "emulator-123x") is .None
+    assert plan("snapshot", "android", "/a", "ABC123") is .None
+}
+
+test "iOS snapshots use a booted simulator" {
+    let snap = plan("snapshot", "ios", "/a", "") ?? Plan { tool: "", args: [] }
+    assert snap.tool == "xcrun"
+    assert snap.args[2] == "booted"
+    assert snap.args[3] == "screenshot"
 }

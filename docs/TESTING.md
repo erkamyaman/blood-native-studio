@@ -1,0 +1,38 @@
+# Test Studio before publishing
+
+Build the app and run the commands in the README. Use a clean project and a simulator containing only public demo data. The capture commands save the whole Studio window, including code and logs. Check screenshots before sharing.
+
+## Native runs
+
+Boot one iPhone simulator and one ARM64 Android emulator. Keep only one emulator online for this test. From the Studio checkout run each command in sequence.
+
+```sh
+studio="$PWD/dist/Blood Native Studio.app/Contents/MacOS/Studio"
+work=$(mktemp -d)
+(cd "$work" && "$BLOOD_NATIVE/standalone/plasma" create studiofocus)
+"$studio" --designer-starter > "$work/studiofocus/src/main.blood"
+"$studio" "$work/studiofocus" --smoke "$work/ios.png"
+"$studio" "$work/studiofocus" --smoke "$work/android.png" android
+```
+
+The smoke test runs Doctor, Check, Test, Verify and Run, waits for successive frames, then exports the window. Open both images. Confirm the heading clears the status bar and the two switches are visible. Use a fresh demo name if you already have a simulator app with the same name.
+
+1. Turn one switch off. Check the preview follows. Pause it, tap the button and resume. The count should change once.
+2. In Android, make sure clicks are ignored before enabling taps. Enable them and click the button in the preview. Disconnect the emulator. The pane should stop and clear the last frame.
+3. On a disposable copy of the Inbox example, run Verify. Open the regression from Problems. Correct the state, Test, and Verify again. Keep the generated file.
+4. With Verify and Run on Save enabled, introduce a bad line in the editor. Save. Confirm it does not relaunch. Fix the line and save once more.
+5. To test stale-file handling, change a file outside Studio, then try to save over it from Studio. The disk edit must survive.
+
+## What CI covers
+
+GitHub Actions builds on macOS and checks the command planner, generated screen tests, project creation, the MCP Inbox regression, preview cancellation, emulator selection and offline assistant adapters. Input tests use an isolated adb stand-in. Run the simulator steps above separately. The test suite does not contact an AI provider.
+
+## Release boundary
+
+Publish the source tree only. Check the chosen license with the project owner. Exclude dist, node_modules, SDK archives, private config, user projects and machine-specific paths. A distributable macOS build still needs relocatable dependencies, signing and notarization.
+
+## Next comparisons
+
+- [Flutter hot reload](https://docs.flutter.dev/tools/hot-reload) preserves state across supported changes. A future Plasma experiment should tap to three, edit a label, reload and assert the count is still three.
+- [Android Studio previews](https://developer.android.com/develop/ui/compose/tooling/previews) show several configurations together. Render the same screen on a narrow device and at a large text size, then check for clipped controls and missing labels.
+- [Device mirroring](https://developer.android.com/studio/run/device) makes the device part of the editing loop. Measure click-to-visible-frame latency before adding gestures or keyboard input.

@@ -1,46 +1,89 @@
 # Blood Native Studio
 
-A small macOS editor for Blood Native Plasma apps. Create a project, edit a Blood file, run its tests and launch it on a booted iPhone simulator. Click Snapshot to bring the current simulator screen alongside your code. Click again to refresh it.
+A macOS editor for [Blood Native Plasma](https://github.com/erkamyaman/blood-native). Design a screen, run it on an iPhone simulator or Android emulator, and turn a broken interaction into a Blood test.
 
-The Blood core chooses the executable and arguments for each action. A Swift/AppKit host handles the window, source editor, project files, process output and simulator snapshots. The Plasma CLI builds the app. Studio has no WebView or embedded JavaScript editor.
+![Studio editing a generated Focus mode screen with an iPhone simulator preview](docs/ios.png)
 
-## Build locally
+## Try it
 
-Use an Apple Silicon Mac with Xcode, Blood 0.0.27, Node.js and a Blood Native checkout containing standalone/plasma. The initial test used Blood Native revision de33a32.
+Use an Apple Silicon Mac with Xcode, a simulator runtime, [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Python 3 and Node.js 24. Studio uses a local Blood Native checkout. From this repository, run the following if you don't already have that checkout.
 
 ```sh
-export BLOOD_NATIVE="$HOME/Developer/blood-native"
+git clone https://github.com/erkamyaman/blood-native.git ../blood-native
+git -C ../blood-native checkout de33a32c107bd8bdddcf634cef0750146446350d
+```
+
+```sh
+export BLOOD_NATIVE="$(cd ../blood-native && pwd)"
 ./build.sh
 open "dist/Blood Native Studio.app"
 ```
 
-The app remembers local tool paths at build time. Rebuild it if you move the tools. Share the source instead of distributing this local app bundle.
+1. Boot one iPhone simulator or an ARM64 Android emulator. Pick the target in Studio and run **Doctor**.
+2. Click **New**, pick a parent directory and enter a name like `firstapp`. Use lowercase letters and digits, starting with a letter. You can also open an existing Plasma starter with ⌘O.
+3. Click **Run** or press ⌘R. Studio builds and launches your app, then opens the live preview. Tap More in the simulator and watch the count change in Studio.
+4. Edit a label. Choose **Studio Tools → Verify and Run on Save**, then press ⌘S. A passing check triggers a rebuild and relaunch. In-memory state resets. Choose **Verify on Save** if you only want to run checks.
 
-## First run
+The preview repeatedly captures the selected simulator or emulator screen. It can show other apps on that device. Pause or close the preview before switching to private content. On iOS, interact in Simulator. On Android, select your emulator in the sidebar and optionally turn on **Enable taps** to send clicks from Studio. Gestures and typing still use the emulator.
 
-1. Boot one iPhone simulator in Xcode.
-2. Click New, choose a parent folder and enter a lowercase name such as `pulse`. You can also open an existing Plasma app with ⌘O.
-3. Run Doctor. Choose a file in the sidebar, edit and save with ⌘S. Run with ⌘R.
-4. Interact with the app in Simulator and click Snapshot. This captures the visible screen of the booted simulator, including any other app you switched to.
+### Android setup
 
-Check and Test use a temporary workspace with the app's src folder and the native package. These actions assume the standard Plasma starter structure and package name `app`. Verify runs `blood-native verify --structure` against the project. Build and Run use the selected Plasma target. Commands save the current file first. Only open trusted projects.
+Install the Android SDK through Android Studio. Select Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Emulator, an ARM64 system image, NDK 27.3.13750724 and JDK 21. Use Device Manager to start an emulator. The sidebar refresh button lists online emulators and excludes physical phones. Select one explicitly if several are running.
 
-## Tests
+Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android Studio app and Homebrew. For a custom installation, export `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` before running `./build.sh`. See [Plasma setup](https://github.com/erkamyaman/blood-native/tree/de33a32/standalone).
+
+## Design a screen
+
+Open `src/main.blood` in a starter project and click **Design**. Add titles, text, switches and buttons. Select a control to change its label, color, size or position. The layout preview uses AppKit. Build the screen to check the real platform controls.
+
+![Studio visual designer with a palette and a selectable screen](docs/designer.png)
+
+**Use screen** asks before replacing the entire editor buffer. Review the generated Blood, undo with ⌘Z or save. It starts a fresh vertical screen each time. It does not import existing layouts. Switches have independent state. Buttons share a sample tap counter. Replace the sample actions with your own logic.
+
+## Find a bug before building
+
+The [Inbox example](https://github.com/erkamyaman/blood-native/tree/de33a32/packages/blood-native/tests/verify-navigation) has a deliberate bug. Open a message, go back and the title reads “Unavailable”. Try it on a disposable copy.
+
+```sh
+demo="$(mktemp -d)/inbox"
+cp -R "$BLOOD_NATIVE/packages/blood-native/tests/verify-navigation" "$demo"
+"dist/Blood Native Studio.app/Contents/MacOS/Studio" "$demo"
+```
+
+Click **Verify**. In this example it finds the two taps on both platforms. Click **Problems** to jump to the generated regression. Change `s.screen = 2` to `s.screen = 0` in `src/main.blood` and run **Test** and **Verify** again.
+
+![A two-tap failure with a generated regression test](docs/verify.png)
+
+Verify searches a bounded set of interactions in Blood's iOS and Android test environments. It checks view structure and uses `verify.json` if present. Use **Studio Tools → Create or Open Verify Rule** to describe an expected label. Inconclusive means the search ran out of room or could not reach the condition. A reproducible failure writes `src/verified_regression_tests.blood`. Keep that test. Move it to another source filename before generating a different regression. [How the verifier works](https://github.com/erkamyaman/blood-native/blob/de33a32/docs/VERIFY.md).
+
+## AI and MCP
+
+Select code and press ⇧⌘K. Studio prepares a request with the selection or current file and the Verify summary or recent output. Review it, remove sensitive data and **Copy Request** for another client, or **Send** using an installed, signed-in Codex CLI or Claude Code. The CLI runs in a temporary directory. Your provider may charge for use. Studio shows the answer in Output and leaves edits to you.
+
+To use the optional local MCP server, run `npm ci --ignore-scripts --prefix mcp` here. Open a trusted project. Under **Studio Tools**, copy the settings for Claude Desktop, Codex or OpenCode v2 and merge them into your client's configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
+
+| Tool | Result |
+| --- | --- |
+| `project_info` | Saved Blood source paths and the current verification rule |
+| `read_source` | One saved Blood file under src, up to 250 KB |
+| `verify_ui` | Check both environments or one platform, return traces and test code in memory |
+| `run_tests` | Blood test output and exit code |
+
+Try asking “Run verify_ui on both platforms. Show the shortest failure you found and explain which state change caused it.” The server uses standard input and output. It exposes no arbitrary shell or file editing tool. Verify and Test execute project code, so only connect trusted projects. MCP clients may forward source and results to their provider.
+
+## Development
+
+Studio uses Swift and AppKit for its window and editor. A Blood executable plans the commands. Plasma produces the native apps. The development bundle stores local tool paths and is ad hoc signed. Rebuild after moving the checkout. Share source instead of the local app bundle.
 
 ```sh
 blood test studio
+./tests/android.sh
+./tests/tools.sh
+./tests/assistant.sh
+BLOOD_BIN="$(command -v blood)" npm test --prefix mcp
 "dist/Blood Native Studio.app/Contents/MacOS/Studio" --roundtrip
 ```
 
-The round trip creates a temporary project, saves an edit, reopens it and checks that a conflicting disk edit survives. For an end-to-end run, boot a single iPhone simulator and use a disposable project. This installs and launches the sample on the simulator and saves a window capture.
+[Simulator smoke tests and release checklist](docs/TESTING.md)
 
-```sh
-studio="$PWD/dist/Blood Native Studio.app/Contents/MacOS/Studio"
-demo="$(mktemp -d)"
-(cd "$demo" && "$BLOOD_NATIVE/standalone/plasma" create studiopulse)
-"$studio" "$demo/studiopulse" --smoke "$demo/studio.png"
-```
-
-## Limits
-
-This is a local prototype. Android actions require the Plasma Android SDK, NDK and Java setup visible to the launching process. Android device deployment is unverified. Snapshots are iOS only. Output is a task log. Debugging, interactive shell sessions, language server integration and multi-package workspaces are outside this first build.
+This is an early macOS development tool for Plasma starters with a single `app` package. Check and Test copy the app's src directory and the native package into an isolated workspace. Multi-package apps, breakpoints, app signing for distribution and physical device deployment are outside this release.

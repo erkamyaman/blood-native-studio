@@ -27,6 +27,7 @@ func row(_ views: [NSView], _ padding: CGFloat = 14) -> NSStackView {
   }
   v.spacing = 10
   v.edgeInsets = NSEdgeInsets(top: 0, left: padding, bottom: 0, right: padding)
+  v.detachesHiddenViews = true
   return v
 }
 func fill(_ v: NSView, _ color: NSColor) {
@@ -82,8 +83,18 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 1150, height: 760),
     styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-  let picture = NSImageView(), preview = NSView()
-  let previewTitle = label("SIMULATOR SNAPSHOT", 10)
+  let picture = DeviceInputView(), preview = NSView()
+  let previewTitle = label("CONNECTING", 10)
+  let frames = LivePreview()
+  let problems = NSPopUpButton(frame: .zero, pullsDown: true)
+  var previewPaused = false
+  lazy var pausePreview = button("", "pause.fill", "pause")
+  let androidSerial = NSPopUpButton()
+  lazy var devices = row([androidSerial, button("", "arrow.clockwise", "devices")], 0)
+  var platform: String { target.indexOfSelectedItem == 0 ? "ios" : "android" }
+  var serial: String? {
+    platform == "android" ? androidSerial.selectedItem?.representedObject as? String : nil
+  }
   lazy var closePreview = button("", "xmark", "hide")
   let canvas = Canvas(), sidebar = NSView(), files = NSStackView()
   let edit = NSTextView.scrollableTextView(), console = NSTextView.scrollableTextView()
@@ -95,9 +106,19 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   var root: URL?, file: URL?, saved = "", urls: [URL] = []
   var running: Process?
   var dirty: Bool { editor.string != saved }
+  var verifyOnSave = false
+  var runOnSave = false
   var smoke = [String]()
   var capture: String?
   static func main() {
+    if CommandLine.arguments.dropFirst().first == "--designer-starter" {
+      print(Designer.starterSource())
+      return
+    }
+    if CommandLine.arguments.dropFirst().first == "--designer-sample" {
+      print(Designer.sample())
+      return
+    }
     let app = NSApplication.shared
     let studio = Studio()
     app.setActivationPolicy(.regular)
@@ -127,25 +148,42 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     logo.contentTintColor = red
     logo.symbolConfiguration = .init(pointSize: 21, weight: .bold)
     target.addItems(withTitles: ["iOS Simulator", "Android"])
+    target.target = self
+    target.action = #selector(changeTarget)
+    androidSerial.addItem(withTitle: "Auto select")
+    androidSerial.target = self
+    androidSerial.action = #selector(changeTarget)
+    devices.isHidden = true
+    devices.views.last?.toolTip = "Refresh Android emulators"
+    pausePreview.toolTip = "Pause preview"
+    closePreview.toolTip = "Close preview"
     let run = button("Run", "play.fill", "run")
     run.bezelColor = ink(0xcf1438)
     top = row([
       logo, label("Blood Native", 16, .white), label("STUDIO", 11, red), NSView(),
       button("New", "plus", "new"), button("Open", "folder", "open"), NSView(), target,
       button("Doctor", "stethoscope", "doctor"), button("Build", "hammer", "build"), run,
-      button("Snapshot", "camera", "snapshot"),
+      button("Preview", "iphone", "preview"),
     ])
     tab = row([
-      crumb, NSView(), button("Save", "square.and.arrow.down", "save"),
+      crumb, NSView(), button("Design", "paintbrush", "design"),
+      button("AI", "sparkles", "assistant"), button("Save", "square.and.arrow.down", "save"),
       button("Check", "checkmark.circle", "check"), button("Test", "testtube.2", "test"),
       button("Verify", "shield", "verify"),
     ])
+    problems.isHidden = true
+    picture.onError = { [weak self] message in self?.log.string += "\n" + message }
     strip = row([
-      label("OUTPUT", 11, .white), status, NSView(), button("Stop", "stop.fill", "stop"),
+      label("OUTPUT", 11, .white), status, problems, NSView(), button("Stop", "stop.fill", "stop"),
     ])
     bottom = row([
-      label("●  Plasma", 12, red), label("Blood 0.0.27"), NSView(), cursor, label("UTF-8"),
+      label("●  Plasma", 12, red), label("Blood 0.0.27"), NSView(),
+      cursor,
+      label("UTF-8"),
     ])
+    for (bar, inset) in [(top, 15.0), (tab, 8.0), (strip, 5.0)] {
+      bar.edgeInsets = NSEdgeInsets(top: inset, left: 14, bottom: inset, right: 14)
+    }
     for v in [top, strip, tab, bottom] { fill(v, studioPanel) }
     fill(preview, base)
     preview.isHidden = true
@@ -195,18 +233,22 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       place(sidebar, in: canvas, 0, 29, 213, h - 90)
       place(heading, in: sidebar, 18, h - 129, 170, 18)
       place(title, in: sidebar, 18, h - 157, 176, 22)
-      place(scroll, in: sidebar, 14, 8, 194, h - 182)
+      let extra: CGFloat = devices.isHidden ? 0 : 70
+      place(scroll, in: sidebar, 14, 8 + extra, 194, h - 182 - extra)
+      place(picture.inputToggle, in: sidebar, 13, 40, 192, 28)
+      place(devices, in: sidebar, 13, 7, 187, 30)
       place(tab, in: canvas, 214, h - 106, w - 214, 45)
-      let pw: CGFloat = preview.isHidden ? 0 : min(310, (h - 398) * 0.46 + 34)
+      let pw: CGFloat = preview.isHidden ? 0 : max(190, min(390, (h - 196) * 0.46 + 28, w * 0.30))
       place(edit, in: canvas, 214, 223, w - 214 - pw, h - 330)
-      place(preview, in: canvas, w - pw + 1, 223, pw - 1, h - 330)
-      place(previewTitle, in: preview, 14, h - 363, pw - 50, 20)
-      place(closePreview, in: preview, pw - 37, h - 367, 30, 28)
-      let width = min(pw - 28, (h - 390) * 0.46)
-      place(picture, in: preview, (pw - width) / 2, 12, width, h - 390)
+      place(preview, in: canvas, w - pw + 1, 29, pw - 1, h - 136)
+      place(previewTitle, in: preview, 12, h - 169, pw - 83, 20)
+      place(pausePreview, in: preview, pw - 70, h - 173, 30, 28)
+      place(closePreview, in: preview, pw - 37, h - 173, 30, 28)
+      let width = min(pw - 28, (h - 196) * 0.46)
+      place(picture, in: preview, (pw - width) / 2, 12, width, h - 196)
       picture.layer?.cornerRadius = max(0, width * 0.11)
-      place(strip, in: canvas, 214, 184, w - 214, 38)
-      place(console, in: canvas, 214, 29, w - 214, 154)
+      place(strip, in: canvas, 214, 184, w - 214 - pw, 38)
+      place(console, in: canvas, 214, 29, w - 214 - pw, 154)
       place(bottom, in: canvas, 0, 0, w, 28)
     }
     let menu = NSMenu()
@@ -235,6 +277,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       }
     }
     NSApp.mainMenu = menu
+    installAIMenu()
     window.center()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
@@ -251,8 +294,19 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     } else if let url = UserDefaults.standard.url(forKey: "project") {
       load(url)
     }
-    if args.count == 4 && ["--smoke", "--preview"].contains(args[2]) {
-      guard file != nil else {exit(4)}
+    if args.count == 4 && args[2] == "--verify-report" {
+      guard file != nil else { exit(4) }
+      capture = args[3]
+      start("verify")
+      return
+    }
+    if [4, 5].contains(args.count) && ["--smoke", "--preview"].contains(args[2]) {
+      if args.count == 5 {
+        guard args[4] == "android" else { exit(4) }
+        target.selectItem(at: 1)
+        changeTarget(target)
+      }
+      guard file != nil else { exit(4) }
       capture = args[3]
       smoke = args[2] == "--preview" ? ["test"] : ["doctor", "check", "test", "verify", "run"]
       next()
@@ -279,7 +333,17 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     !window.isVisible || canLeave() ? .terminateNow : .terminateCancel
   }
   @objc func openFolder(_ sender: Any) { choose(false) }
-  @objc func saveFile(_ sender: Any) { _ = save() }
+  @objc func saveFile(_ sender: Any) {
+
+    let edited = dirty
+    if save() && (verifyOnSave || runOnSave) && edited {
+      if running == nil {
+        start("verify", launchAfterCheck: runOnSave)
+      } else {
+        status.stringValue = "Saved. Task busy, verify manually."
+      }
+    }
+  }
   @objc func launch(_ sender: Any) { start("run") }
   func choose(_ new: Bool) {
     let picker = NSOpenPanel()
@@ -315,22 +379,31 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     var list = entries.compactMap { $0 as? URL }.filter {
       $0.pathExtension == "blood" && $0.resolvingSymlinksInPath().path.hasPrefix(dir.path + "/src/")
         && (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-    }.sorted { $0.path < $1.path }
-    guard list.contains(where: { $0.resolvingSymlinksInPath().path == src.appendingPathComponent("package.blood").resolvingSymlinksInPath().path }) else {
+    }.map { $0.resolvingSymlinksInPath() }.sorted { $0.path < $1.path }
+    guard
+      list.contains(where: {
+        $0.resolvingSymlinksInPath().path
+          == src.appendingPathComponent("package.blood").resolvingSymlinksInPath().path
+      })
+    else {
       log.string = "Missing src/package.blood"
       return
     }
-    for name in ["plasma.json", "plasma.name"] {
+    for name in ["plasma.json", "plasma.name", "verify.json"] {
       let u = dir.appendingPathComponent(name)
       if fm.fileExists(atPath: u.path) && u.resolvingSymlinksInPath() == u { list.append(u) }
     }
-    preview.isHidden = true
-    picture.image = nil
-    canvas.needsLayout = true
+    hidePreview()
+    problems.isHidden = true
+    if dir != root {
+      verifyOnSave = false
+      runOnSave = false
+      updateSaveMenu()
+    }
     root = dir
     urls = list
     title.stringValue = dir.lastPathComponent
-    if !CommandLine.arguments.contains("--roundtrip") {
+    if CommandLine.arguments.count <= 2 {
       UserDefaults.standard.set(dir, forKey: "project")
     }
     files.views.forEach { $0.removeFromSuperview() }
@@ -421,19 +494,22 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   @objc func click(_ b: NSButton) {
     let action = b.identifier!.rawValue
     switch action {
-    case "snapshot": snapshot()
-    case "hide":
-      preview.isHidden = true
-      picture.image = nil
-      canvas.needsLayout = true
+    case "preview": showPreview()
+    case "pause": if previewPaused { showPreview() } else { pause() }
+    case "hide": hidePreview()
+    case "devices": refreshDevices()
+    case "assistant": showAssistant()
+    case "design": showDesigner()
     case "stop": if let task = running, task.isRunning { task.interrupt() }
     case "select": if canLeave() { show(urls[b.tag]) }
     case "new", "open": choose(action == "new")
-    case "save": _ = save()
+    case "save": saveFile(b)
     default: start(action)
     }
   }
-  func start(_ action: String, _ parent: URL? = nil, _ name: String = "") {
+  func start(
+    _ action: String, _ parent: URL? = nil, _ name: String = "", launchAfterCheck: Bool = false
+  ) {
     guard running == nil else {
       NSSound.beep()
       return
@@ -443,12 +519,14 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       return
     }
     if parent == nil && !save() { return }
-    let platform = target.indexOfSelectedItem == 0 ? "ios" : "android"
     do {
-      let (task, temp, command) = try Tasks().prepare(action, platform, dir, name)
+      let (task, temp, command) = try Tasks().prepare(action, platform, dir, name, serial: serial)
+      let checkedFile = file
+      let checkedText = saved
       let pipe = Pipe()
       task.standardOutput = pipe
       task.standardError = pipe
+      problems.isHidden = true
       log.string = "$ " + command + "\n"
       status.stringValue = action.capitalized + " in progress…"
       status.textColor = ink(0xf2c887)
@@ -457,9 +535,12 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
         throw error
       }
       running = task
+      target.isEnabled = false
+      androidSerial.isEnabled = false
       DispatchQueue.global().async {
         while true {
-          let bytes = pipe.fileHandleForReading.availableData
+          let bytes = ["verify", "structure"].contains(action)
+            ? pipe.fileHandleForReading.readDataToEndOfFile() : pipe.fileHandleForReading.availableData
           if bytes.isEmpty { break }
           let part = String(decoding: bytes, as: UTF8.self)
           DispatchQueue.main.async {
@@ -471,14 +552,59 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
         if let temp { try? FileManager.default.removeItem(at: temp) }
         DispatchQueue.main.async {
           self.running = nil
+          self.target.isEnabled = true
+          self.androidSerial.isEnabled = true
           let ok = task.terminationStatus == 0
           self.status.textColor = ok ? ink(0x7bdfb0) : red
           self.status.stringValue =
             action.capitalized + (ok ? " succeeded" : " failed (\(task.terminationStatus))")
+          var regression = false
+          if ["verify", "structure"].contains(action),
+            let report = Verification.parse(self.log.string)
+          {
+            if task.terminationStatus == 2 { self.status.stringValue = "Verify inconclusive" }
+            self.log.string = report.summary + "\n\n" + self.log.string.replacingOccurrences(of: dir.path, with: ".")
+            self.log.scrollToBeginningOfDocument(nil)
+            if report.output != nil {
+              regression = true
+              let test = dir.appendingPathComponent("src/verified_regression_tests.blood")
+              if !self.urls.contains(test) && test.resolvingSymlinksInPath() == test {
+                let item = self.button("   Regression tests", "testtube.2", "select")
+                item.tag = self.urls.count
+                item.toolTip = test.path
+                item.isBordered = false
+                self.urls.append(test)
+                self.files.addArrangedSubview(item)
+                self.files.frame.size = self.files.fittingSize
+              }
+            }
+          }
+          if !ok { self.refreshProblems(regression) }
+          if launchAfterCheck && ok {
+            if self.file == checkedFile && !self.dirty && self.saved == checkedText {
+              self.start("run")
+            } else {
+              self.status.stringValue = "Edited during verification. Run skipped."
+            }
+            return
+          }
+          if ok && action == "run" {
+            self.log.string =
+              "Built and launched " + dir.lastPathComponent + " on " + self.platform + ".\n"
+              + self.log.string
+              .replacingOccurrences(of: dir.path, with: ".")
+              .replacingOccurrences(
+                of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~")
+            if self.capture == nil { self.showPreview() }
+          }
           if ok && action == "create" { self.load(dir.appendingPathComponent(name)) }
           if self.capture != nil {
             print(self.log.string)
             fflush(stdout)
+            if CommandLine.arguments.contains("--verify-report") {
+              if regression && !self.problems.isHidden { self.exportWindow() } else { exit(3) }
+              return
+            }
             if !ok { exit(1) }
             self.next()
           }
@@ -489,65 +615,167 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       if capture != nil { exit(1) }
     }
   }
-  func snapshot() {
-    guard target.indexOfSelectedItem == 0 else {
-      log.string = "Snapshots currently support iOS Simulator only."
-      return
-    }
-    let out = FileManager.default.temporaryDirectory.appendingPathComponent(
-      UUID().uuidString + ".png")
-    let task = Process()
-    task.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-    task.arguments = ["simctl", "io", "booted", "screenshot", out.path]
-    task.terminationHandler = { process in
-      DispatchQueue.main.async {
-        defer { try? FileManager.default.removeItem(at: out) }
-        guard process.terminationStatus == 0, let data = try? Data(contentsOf: out),
-          let image = NSImage(data: data)
-        else {
-          self.log.string = "Boot one iPhone simulator to take a snapshot."
-          if self.capture != nil { exit(2) }
-          return
-        }
-        self.picture.image = image
-        self.preview.isHidden = false
-        self.canvas.needsLayout = true
-        if self.capture != nil { self.exportWindow() }
-      }
-    }
-    do { try task.run() } catch { log.string = error.localizedDescription }
-  }
   func next() {
     if !smoke.isEmpty {
       start(smoke.removeFirst())
       return
     }
-    if CommandLine.arguments[1] == "--roundtrip" {
+    if CommandLine.arguments.dropFirst().first == "--roundtrip" {
       guard let file, let root, root.lastPathComponent == "studioscratch" else { exit(3) }
       let original = saved
       editor.string = "// round trip\n" + original
-      precondition(save())
+      guard save() else { print(log.string); exit(3) }
       show(file)
-      precondition(saved == "// round trip\n" + original)
+      guard saved == "// round trip\n" + original else { exit(3) }
       try! original.write(to: file, atomically: true, encoding: .utf8)
       editor.string = "stale"
-      precondition(!save())
+      guard !save() else { exit(3) }
       show(file)
-      precondition(saved == original)
+      guard saved == original else { exit(3) }
       print("Create, edit, save, reopen and stale-write protection passed")
 
       try! FileManager.default.removeItem(at: root.deletingLastPathComponent())
       exit(0)
     }
-    snapshot()
+    showPreview()
   }
   func exportWindow() {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
-      let rep = canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds)!
+      guard let rep = canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds), let capture else { exit(4) }
       canvas.cacheDisplay(in: canvas.bounds, to: rep)
-      try! rep.representation(using: .png, properties: [:])!.write(
-        to: URL(fileURLWithPath: capture!))
+      do {
+        guard let image = rep.representation(using: .png, properties: [:]) else { exit(4) }
+        try image.write(to: URL(fileURLWithPath: capture), options: .atomic)
+      } catch { print(error.localizedDescription); exit(4) }
       exit(0)
+    }
+  }
+}
+
+extension Studio {
+  @objc func changeTarget(_ sender: NSPopUpButton) {
+    devices.isHidden = platform != "android"
+    if sender === target && !devices.isHidden { refreshDevices() }
+    canvas.needsLayout = true
+    if !preview.isHidden {
+      if previewPaused { hidePreview() } else { showPreview() }
+    }
+  }
+
+  func refreshDevices() {
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      let result = Result { try Tasks().androidDevices() }
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.platform == "android" else { return }
+        switch result {
+        case .success(let entries):
+          let old = self.serial
+          self.androidSerial.removeAllItems()
+          self.androidSerial.addItem(withTitle: "Auto select")
+          for name in entries {
+            self.androidSerial.addItem(withTitle: name)
+            self.androidSerial.lastItem?.representedObject = name
+          }
+          if let old {
+            if !entries.contains(old) {
+              self.androidSerial.addItem(withTitle: old)
+              self.androidSerial.lastItem?.representedObject = old
+            }
+            self.androidSerial.selectItem(withTitle: old)
+          }
+        case .failure(let error):
+          if self.running == nil { self.log.string = error.localizedDescription }
+        }
+      }
+    }
+  }
+
+  func showPreview() {
+    guard let root else {
+      log.string = "Open a Plasma app to preview it."
+      return
+    }
+    preview.isHidden = false
+    previewPaused = false
+    picture.image = nil
+    previewTitle.stringValue = "CONNECTING"
+    previewTitle.textColor = dim
+    pausePreview.image = NSImage(
+      systemSymbolName: "pause.fill", accessibilityDescription: "Pause preview")
+    pausePreview.toolTip = "Pause preview"
+    canvas.needsLayout = true
+    var count = 0
+    let start = ProcessInfo.processInfo.systemUptime
+    picture.disconnect()
+    frames.start(platform: platform, project: root, serial: serial) { [weak self] frame in
+      guard let self else { return }
+      switch frame {
+      case .success(let image):
+        self.picture.image = NSImage(cgImage: image, size: .zero)
+        self.picture.bind(serial: self.frames.androidSerial, pixelSize: self.frames.pixelSize)
+        self.previewTitle.textColor = ink(0x7bdfb0)
+        self.previewTitle.stringValue =
+          self.platform == "ios" ? "●  LIVE   iOS" : "●  LIVE   Android"
+        if self.capture != nil {
+          count += 1
+          let elapsed = ProcessInfo.processInfo.systemUptime - start
+          if elapsed > 45 {
+            print("No rendered UI in the preview")
+            exit(5)
+          }
+          if count >= 3 && elapsed >= 2 && PreviewEvidence.hasContent(image) {
+            self.frames.stop()
+            print("Live preview received \(count) frames on \(self.platform)")
+            self.exportWindow()
+          }
+        }
+      case .failure(let error):
+        self.pause()
+        self.previewTitle.stringValue = "OFFLINE"
+        self.previewTitle.textColor = red
+        self.picture.image = nil
+        self.log.string += "\nPreview stopped. " + error.localizedDescription + "\n"
+        self.log.scrollToEndOfDocument(nil)
+        if self.capture != nil {
+          print(self.log.string)
+          exit(2)
+        }
+      }
+    }
+  }
+
+  func stopFrames() {
+    frames.stop()
+    picture.disconnect()
+  }
+
+  func pause() {
+    stopFrames()
+    previewPaused = true
+    previewTitle.stringValue = "PAUSED"
+    previewTitle.textColor = dim
+    pausePreview.image = NSImage(
+      systemSymbolName: "play.fill", accessibilityDescription: "Resume preview")
+    pausePreview.toolTip = "Resume preview"
+  }
+
+  func hidePreview() {
+    stopFrames()
+    preview.isHidden = true
+    picture.image = nil
+    canvas.needsLayout = true
+  }
+
+  func windowWillClose(_ notification: Notification) { stopFrames() }
+  func applicationWillTerminate(_ notification: Notification) { stopFrames() }
+  func windowDidMiniaturize(_ notification: Notification) { stopFrames() }
+  func applicationDidHide(_ notification: Notification) { stopFrames() }
+  func windowDidDeminiaturize(_ notification: Notification) { resumeIfVisible() }
+  func applicationDidUnhide(_ notification: Notification) { resumeIfVisible() }
+
+  func resumeIfVisible() {
+    if !preview.isHidden && !previewPaused && !window.isMiniaturized && !NSApp.isHidden {
+      showPreview()
     }
   }
 }
