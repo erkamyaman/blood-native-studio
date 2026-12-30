@@ -35,7 +35,14 @@ struct Tasks {
         do { try fm.moveItem(at: staged, to: target) }
         catch { if !fm.fileExists(atPath: target.path) { throw error } }
       }
-      paths = [target.path, resources.appendingPathComponent("compiler/blood").path, node]
+      let search = (env["PATH"] ?? "").split(separator: ":").filter { $0.hasPrefix("/") }
+      let compilers = [resources.appendingPathComponent("compiler/blood").path,
+                       fm.homeDirectoryForCurrentUser.appendingPathComponent(".blood/bin/blood").path]
+        + search.map { String($0) + "/blood" } + ["/opt/homebrew/bin/blood", "/usr/local/bin/blood"]
+      guard let compiler = compilers.first(where: { fm.isExecutableFile(atPath: $0) }) else {
+        throw NSError(domain: "Studio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Install Blood 0.0.27 in ~/.blood/bin and reopen Studio."])
+      }
+      paths = [target.path, compiler, node]
       return
     }
     paths = try String(contentsOf: resources.appendingPathComponent("paths"), encoding: .utf8)

@@ -21,7 +21,7 @@ Blood Native Studio is a desktop editor for building iOS and Android apps with [
 
 [Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Linux-x86_64.AppImage)
 
-**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes Blood 0.0.27 and the Plasma runtime. Install Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
+**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes the Plasma runtime. Install Blood 0.0.27 in `~/.blood/bin`, Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
 
 **Windows and Linux** have an early editor. Extract the entire Windows ZIP and run `Studio.exe`. On Linux run `chmod +x Studio-Linux-x86_64.AppImage` and open it. The AppImage was tested on Ubuntu 24.04 using `--appimage-extract-and-run`. Compatibility with older distributions varies.
 
@@ -115,7 +115,7 @@ Try asking “Run verify_ui on both platforms. Show the shortest failure you fou
 
 ## Development
 
-The [desktop model](src/desktop.blood) also builds as a standalone Blood executable. Windows and Linux use a [Python/Tk host](desktop/studio.py) for native windows, editing and process I/O. See [desktop packaging](.github/workflows/desktop.yml) for the toolchain and smoke tests. The Mac archive is built with [mac-release.sh](desktop/mac-release.sh) using the pinned checkout and verified compiler archive.
+The [desktop model](src/desktop.blood) also builds as a standalone Blood executable. Windows and Linux use a [Python/Tk host](desktop/studio.py) for native windows, editing and process I/O. See [desktop packaging](.github/workflows/desktop.yml) for the toolchain and smoke tests. The Mac archive is built with [mac-release.sh](desktop/mac-release.sh) using the pinned checkout and the installed Blood compiler.
 
 Blood defines the [workspace layout and toolbar](src/workspace.blood), [syntax highlighting](src/editor.blood), [project handling](src/project.blood), [screen generator](src/designer.blood), [commands](src/main.blood) and [Verify summaries](src/verify.blood). The [Blood entry point](launch/start.blood) starts a Swift host that binds the workspace to AppKit, handles native text editing, runs processes and streams device frames. The host calls the compiled Blood core in process.
 
