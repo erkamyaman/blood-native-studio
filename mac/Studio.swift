@@ -494,6 +494,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   @objc func click(_ b: NSButton) {
     let action = b.identifier!.rawValue
     switch action {
+    case "palette": commandPalette()
     case "mcp": connectClient()
     case "console": toggleConsole(b)
     case "rule": editRule()

@@ -28,11 +28,11 @@ fn compose(e: Edit) -> str {
             s.selected = e.index
         }
         "add" => {
-            let names = ["Title","Text","Switch","Button","Task","Progress","Reset"]
+            let names = ["Title","Text","Switch","Button","Task","Progress","Reset","Section"]
             if e.index >= names.len() { return "" }
             let kind = names[e.index]
             let tint = if kind == "Text" { 4 } else if kind == "Button" { 0 } else if kind == "Task" || kind == "Progress" { 1 } else if kind == "Reset" { 2 } else { 3 }
-            let size = if kind == "Title" { 32 } else { 16 }
+            let size = if kind == "Title" { 32 } else if kind == "Section" { 18 } else { 16 }
             s.items.push(Element { kind:kind.clone(),caption:kind.clone(),size,tint })
             s.selected = n
         }

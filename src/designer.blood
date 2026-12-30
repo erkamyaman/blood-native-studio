@@ -33,16 +33,22 @@ fn design(items: Vec<Element>) -> str {
     let clear: Vec<str> = []
     let count: Vec<str> = []
     let button = ""
+    let paths: Vec<str> = []
+    let section = ""
     for i in 0..items.len() {
+        if items[i].kind == "Section" { section = "" }
+        let path = "${section}item$i"
+        paths.push(path.clone())
         match items[i].kind {
+            "Section" => section = "item$i/"
             "Task" => {
                 tasks.push(i)
                 clear.push("s.done$i = false")
                 count.push("if s.done$i { completed += 1 }")
             }
             "Progress" => progress.push(i)
-            "Button" => { if button == "" { button = "item$i" } }
-            "Reset" => { if reset == "" { reset = "item$i" } }
+            "Button" => { if button == "" { button = path.clone() } }
+            "Reset" => { if reset == "" { reset = path.clone() } }
             _ => {}
         }
     }
@@ -57,6 +63,7 @@ fn design(items: Vec<Element>) -> str {
         let body = std.text.join(clear,"\n            ")
         updates.push(".Reset => {\n            $body\n        }")
     }
+    let inside = false
     for i in 0..items.len() {
         let e = items[i]
         if e.tint < 0 || e.tint >= 5 || e.size < 1 || e.size > 256 { return "" }
@@ -64,36 +71,45 @@ fn design(items: Vec<Element>) -> str {
         let font = "font_size: ${e.size}.0"
         let key = "item$i"
         let caption = literal(e.caption)
-        checks.push("assert t.has(\"screen/$key\")")
+        checks.push("assert t.has(\"screen/${paths[i]}\")")
+        if e.kind == "Section" {
+            if inside { views.push("}") }
+            views.push("v.col(\"$key\", native.Style { padding_x: 14.0, padding_y: 14.0, gap: 18.0, radius: 16.0, background: native.rgb(0x1B1C22) }) { v =>")
+            views.push("    v.text(\"heading\", \"$caption\", native.Style { $font, weight: .Bold, color: $color })")
+            inside = true
+            continue
+        }
+        let pad = if inside { "    " } else { "" }
         match e.kind {
             "Title" | "Text" => {
                 let weight = if e.kind == "Title" { "Bold" } else { "Regular" }
-                views.push("v.text(\"$key\", \"$caption\", native.Style { $font, weight: .$weight, color: $color })")
+                views.push("${pad}v.text(\"$key\", \"$caption\", native.Style { $font, weight: .$weight, color: $color })")
             }
             "Switch" => {
                 fields.push("enabled$i: bool = true")
                 messages.push("Toggle$i(bool)")
                 updates.push(".Toggle$i(value) => { s.enabled$i = value }")
-                views.push("v.row(\"$key\", native.Style { align: .Center, gap: 12.0 }) { v =>\n            v.text(\"label\", \"$caption\", native.Style { flex: 1.0, $font, color: $color })\n            v.switch(\"switch\", s.enabled$i, $color) { value => .Toggle$i(value) }\n        }")
+                views.push("${pad}v.row(\"$key\", native.Style { align: .Center, gap: 12.0 }) { v =>\n            ${pad}v.text(\"label\", \"$caption\", native.Style { flex: 1.0, $font, color: $color })\n            ${pad}v.switch(\"switch\", s.enabled$i, $color) { value => .Toggle$i(value) }\n        ${pad}}")
             }
             "Task" => {
                 fields.push("done$i: bool = false")
                 messages.push("Check$i")
                 updates.push(".Check$i => { s.done$i = !s.done$i }")
-                views.push("v.button(\"$key\", if s.done$i { \"✓  $caption\" } else { \"○  $caption\" }, .Check$i, native.Style { $font, weight: .Semibold, radius: 14.0, padding_y: 14.0, background: if s.done$i { $color } else { native.rgb(0x242631) }, color: if s.done$i { native.BLACK } else { native.WHITE }, press_scale: 0.97 })")
+                views.push("${pad}v.button(\"$key\", if s.done$i { \"✓  $caption\" } else { \"○  $caption\" }, .Check$i, native.Style { $font, weight: .Semibold, radius: 14.0, padding_y: 14.0, background: if s.done$i { $color } else { native.rgb(0x242631) }, color: if s.done$i { native.BLACK } else { native.WHITE }, press_scale: 0.97 })")
             }
             "Progress" => {
-                views.push("v.text(\"$key\", \"$caption $${completed} / $total\", native.Style { $font, weight: .Semibold, color: $color })")
+                views.push("${pad}v.text(\"$key\", \"$caption $${completed} / $total\", native.Style { $font, weight: .Semibold, color: $color })")
             }
             "Reset" => {
-                views.push("v.button(\"$key\", \"$caption\", .Reset, native.Style { $font, weight: .Semibold, radius: 14.0, padding_y: 14.0, background: $color, color: native.BLACK, press_scale: 0.97 })")
+                views.push("${pad}v.button(\"$key\", \"$caption\", .Reset, native.Style { $font, weight: .Semibold, radius: 14.0, padding_y: 14.0, background: $color, color: native.BLACK, press_scale: 0.97 })")
             }
             "Button" => {
-                views.push("v.button(\"$key\", \"$caption\", .Tap, native.Style { $font, weight: .Semibold, radius: 14.0, padding_y: 14.0, background: $color, color: native.BLACK, press_scale: 0.97 })")
+                views.push("${pad}v.button(\"$key\", \"$caption\", .Tap, native.Style { $font, weight: .Semibold, radius: 14.0, padding_y: 14.0, background: $color, color: native.BLACK, press_scale: 0.97 })")
             }
             _ => return ""
         }
     }
+    if inside { views.push("}") }
     if button != "" {
         views.push("v.text(\"total\", \"Taps  $${s.taps}\", native.Style { font_size: 14.0, color: native.WHITE })")
         checks.push("t.tap(\"screen/$button\")")
@@ -106,24 +122,24 @@ fn design(items: Vec<Element>) -> str {
     }
     for i in tasks {
         let caption = literal(items[i].caption)
-        checks.push("t.tap(\"screen/item$i\")")
-        checks.push("assert t.text(\"screen/item$i\") == \"✓  $caption\"")
+        checks.push("t.tap(\"screen/${paths[i]}\")")
+        checks.push("assert t.text(\"screen/${paths[i]}\") == \"✓  $caption\"")
     }
     for i in progress {
         let caption = literal(items[i].caption)
-        checks.push("assert t.text(\"screen/item$i\") == \"$caption $total / $total\"")
+        checks.push("assert t.text(\"screen/${paths[i]}\") == \"$caption $total / $total\"")
     }
     if reset != "" {
         checks.push("t.tap(\"screen/$reset\")")
     }
     for i in tasks {
         let caption = literal(items[i].caption)
-        if reset == "" { checks.push("t.tap(\"screen/item$i\")") }
-        checks.push("assert t.text(\"screen/item$i\") == \"○  $caption\"")
+        if reset == "" { checks.push("t.tap(\"screen/${paths[i]}\")") }
+        checks.push("assert t.text(\"screen/${paths[i]}\") == \"○  $caption\"")
     }
     for i in progress {
         let caption = literal(items[i].caption)
-        checks.push("assert t.text(\"screen/item$i\") == \"$caption 0 / $total\"")
+        checks.push("assert t.text(\"screen/${paths[i]}\") == \"$caption 0 / $total\"")
     }
     let state = std.text.join(fields, ", ")
     let msgs = std.text.join(messages, ", ")
@@ -159,4 +175,20 @@ test "a progress label before its tasks follows the entire checklist and Reset c
     assert source.contains("Packed 2 / 2")
     assert source.contains("Packed 0 / 2")
     assert !source.contains("screen/total")
+}
+
+test "sections close at the next header and keep generated tap paths scoped" {
+    let source = design([
+        Element {kind:"Title",caption:"Trip",size:32,tint:3},
+        Element {kind:"Section",caption:"Essentials",size:18,tint:3},
+        Element {kind:"Task",caption:"Passport",size:16,tint:1},
+        Element {kind:"Section",caption:"Controls",size:18,tint:3},
+        Element {kind:"Reset",caption:"Clear",size:16,tint:2},
+        Element {kind:"Button",caption:"Tap",size:16,tint:0}
+    ])
+    assert source.contains("v.col(\"item1\"")
+    assert source.contains("t.tap(\"screen/item1/item2\")")
+    assert source.contains("t.tap(\"screen/item3/item4\")")
+    assert source.contains("t.tap(\"screen/item3/item5\")")
+    assert !source.contains("screen/item1/item3")
 }

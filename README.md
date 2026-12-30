@@ -58,6 +58,19 @@ open "dist/Blood Native Studio.app"
 
 The preview repeatedly captures the selected simulator or emulator screen. It can show other apps on that device. Pause or close the preview before switching to private content. On iOS, interact in Simulator. On Android, select your emulator in the sidebar and optionally turn on **Enable taps** to send clicks from Studio. Gestures and typing still use the emulator.
 
+### Navigate a project
+
+| Task | macOS | Windows and Linux |
+|---|---|---|
+| Command palette | ⇧⌘P | Ctrl+Shift+P |
+| Open a file by name | ⌘P | Ctrl+P |
+| Find text in project | ⇧⌘F | Ctrl+Shift+F |
+| Find a declaration | ⇧⌘O | Ctrl+Shift+O |
+
+Use the arrow keys and Return to open a result. Search includes the current buffer and reads up to 2 MB of other project files. It shows the first 200 matches. Declaration search matches source lines by prefix. It does not resolve references. On macOS, ⌘L jumps to a line and ⇧⌘Y toggles the preview.
+
+On macOS, select a running simulator or emulator and choose **Studio Tools → Device Tools**. Save a full screen PNG, load and filter recent logs for your running app, or rotate an Android emulator. Check the screen for private content before saving. This panel works with devices you already set up in Xcode or Android Studio.
+
 ### Android setup
 
 Install the Android SDK through Android Studio. Select Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Emulator, an ARM64 system image, NDK 27.3.13750724 and JDK 21. Create a virtual device in Device Manager. Refresh the sidebar to list installed virtual devices and running emulators. Physical phones are excluded from this list.
@@ -69,6 +82,8 @@ Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android S
 ## Design a screen
 
 Open `src/main.blood` in a Plasma starter on macOS and choose **Design**. Try the [walkthrough](docs/studio.mp4).
+
+Drag a control from the palette onto the canvas. Drag layers to reorder them. A **Section** groups the controls below it until the next section. Groups are one level deep.
 
 1. Add a title and a **Task**. Give it a name, then duplicate it for each item in your packing list.
 2. Add **Progress** and move it up in the layer list. Choose **Reset** to add a button that clears every task. Use the inspector to change the label, size and color.

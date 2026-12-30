@@ -34,7 +34,7 @@ fn desktop() -> Desktop {
         title:"Blood Native Studio", width:1260, height:800,
         background:"#101114", panel:"#191a1f", foreground:"#f5f5f8", accent:"#ff5369",
         muted:"#a3a7b8", focus:"#32212b", border:"#303139",
-        sidebar:[["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"]],
+        sidebar:[["Commands","commands","Ctrl+Shift+P"],["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"]],
         actions:[["Save","save"],["Design","design"],["Check","check"],["Test","test"],["Verify","verify"]],
         form:starter(), palette:["#ff5369","#73d9b7","#91b8ff"],
         screen:design(starter())
@@ -45,6 +45,7 @@ fn desktop_event(event: str, args: Vec<str>) -> str {
     match event {
         "window" => std.json.encode(desktop())
         "project" => project(args)
+        "navigate" => navigate(args)
         "save" => dispatch(6,std.json.encode(args))
         "highlight" => {
             if args.len() != 1 { return "" }

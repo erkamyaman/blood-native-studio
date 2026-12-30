@@ -46,6 +46,7 @@ jobs:
       - run: ./tests/android.sh
       - run: ./tests/tools.sh
       - run: ./tests/assistant.sh
+      - run: ./tests/device-tools.sh
       - name: Exercise project creation, editor and designer
         run: |
           studio="$PWD/dist/Blood Native Studio.app/Contents/MacOS/Studio"

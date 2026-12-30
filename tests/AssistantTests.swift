@@ -5,6 +5,7 @@ struct AssistantTests {
   static func main() throws {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
+    DesignerTests.run()
     func design(_ current: String, _ actions: [String]) -> String {
       RunLoop.main.perform(inModes: [.modalPanel]) {
         let window = NSApp.modalWindow!
@@ -28,6 +29,18 @@ struct AssistantTests {
     let changed = design(built + "\n// manual edit", ["Title"])
     precondition(!changed.contains("done1: bool"))
     let studio = Studio()
+    studio.installMenus()
+    RunLoop.main.perform(inModes: [.modalPanel]) {
+      let host = NSApp.modalWindow!.contentView!
+      let search = host.subviews.compactMap { $0 as? NSSearchField }.first!
+      search.stringValue = "Toggle Console"
+      let navigator = search.delegate as! Navigator
+      navigator.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
+      navigator.accept()
+    }
+    studio.commandPalette()
+    precondition(studio.collapsed)
+    studio.toggleConsole(studio)
     let fm = FileManager.default
     let bin = Bundle.main.resourceURL!
     let paths = bin.appendingPathComponent("paths")

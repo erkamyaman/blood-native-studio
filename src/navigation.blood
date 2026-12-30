@@ -1,0 +1,60 @@
+namespace studio
+
+@derive(std.Json)
+pub struct Location {
+    index: u64
+    line: u64
+    title: str
+}
+
+fn declaration(line: str) -> bool {
+    for prefix in ["fn ","struct ","enum ","const ","test ","service ","namespace ","type ","extern fn "] {
+        if line.starts_with(prefix) || line.starts_with("pub $prefix") || line.starts_with("priv $prefix") { return true }
+    }
+    false
+}
+
+fn navigate(args: Vec<str>) -> str {
+    if args.len() < 2 { return "" }
+    let mode = args[0]
+    let query = args[1].trim().ascii_lower_str()
+    let out: Vec<Location> = []
+    for i in 2..args.len() {
+        let source = args[i]
+        if mode == "files" || mode == "commands" {
+            if query == "" || source.ascii_lower_str().contains(query) {
+                out.push(Location { index:i-2,line:0,title:source.clone() })
+            }
+        } else if mode == "symbols" || mode == "search" {
+            if mode == "search" && query == "" { return "[]" }
+            let number = 0u64
+            for raw in source.lines() {
+                number += 1
+                let line = raw.trim()
+                if line == "" || line.starts_with("// Studio layout ") { continue }
+                if mode == "symbols" && !declaration(line) { continue }
+                if query != "" && !line.ascii_lower_str().contains(query) { continue }
+                out.push(Location { index:i-2, line:number, title:line.clone() })
+                if out.len() == 200 { break }
+            }
+        } else { return "" }
+        if out.len() == 200 { break }
+    }
+    std.json.encode(out)
+}
+
+test "search keeps the file index and line after Unicode and CRLF" {
+    let result = navigate(["search","  KyoTO ","other","🌙\r\n\r\n  Kyoto\n// Studio layout Kyoto"])
+    assert result == r#"[{"index":1,"line":3,"title":"Kyoto"}]"#
+    assert navigate(["search","","body"]) == "[]"
+}
+
+test "symbols include declarations and tests but skip comments and calls" {
+    let result = navigate(["symbols","", "// fn ignored\n  pub fn draw() {\n draw()\n}\ntest \"renders\" {"])
+    assert result.contains("pub fn draw")
+    assert result.contains("renders")
+    assert !result.contains("ignored")
+    assert !result.contains("\"line\":3")
+    assert navigate(["commands","Run","Build","Run"]).contains("\"index\":1")
+    assert navigate(["files","main","src/main.blood"]).contains("main.blood")
+}

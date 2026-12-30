@@ -2,6 +2,10 @@ namespace studio
 
 fn dispatch(op: i32, input: str) -> str {
     match op {
+        22 => {
+            let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
+            navigate(args)
+        }
         1 => {
             let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
             if args.len() != 4 { return "" }

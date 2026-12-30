@@ -315,9 +315,121 @@ def run(event):
     finish()
 
 
+navigation = {'files': 'Quick Open', 'search': 'Find in Project', 'symbols': 'Go to Symbol'}
+
+
+def navigator(mode):
+    commands = [row[:2] for row in ui['sidebar'] + ui['actions'] if row[1] != 'commands']
+    commands += [(title, key) for key, title in navigation.items()]
+    names = [files.get(i).strip() for i in range(len(entries))]
+    values = []
+    skipped = False
+    if mode == 'commands':
+        values = [row[0] for row in commands]
+    elif mode == 'files':
+        values = names
+    else:
+        budget = 2_000_000
+        for file in entries:
+            if file == path:
+                values.append(text())
+                continue
+            try:
+                if file.stat().st_size > budget or not file.resolve().is_relative_to(project.resolve()):
+                    raise ValueError()
+                data = file.read_bytes()
+                values.append(data.decode())
+                budget -= len(data)
+            except (OSError, ValueError):
+                skipped = True
+                values.append('')
+    dialog = tk.Toplevel(root, bg=panel)
+    dialog.title(navigation.get(mode, 'Commands') + (' (some files skipped)' if skipped else ''))
+    dialog.transient(root)
+    field = tk.Entry(dialog, bg=bg, fg=fg, insertbackground=fg, width=60)
+    field.pack(fill='x', padx=12, pady=12)
+    results = tk.Listbox(dialog, bg=bg, fg=fg, selectbackground=focus, selectforeground=accent,
+                         exportselection=False, height=14)
+    results.pack(fill='both', expand=True, padx=12)
+    hint = label(dialog, '')
+    hint.pack(pady=8)
+    hits = []
+    timer = None
+
+    def update():
+        nonlocal timer
+        timer = None
+        results.delete(0, 'end')
+        hits.clear()
+        try:
+            hits.extend(json.loads(core('navigate', mode, field.get(), *values)))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            hint.configure(text=str(error))
+            return
+        for hit in hits:
+            prefix = f"{names[hit['index']]}:{hit['line']}    " if hit['line'] else ''
+            results.insert('end', prefix + hit['title'][:300])
+        results.selection_set(0)
+        hint.configure(text=('First 200 matches' if len(hits)==200 else f'{len(hits)} matches')
+                       + '    ↑ ↓ Select    Enter Open    Esc Close')
+
+    def filter_changed(*_):
+        nonlocal timer
+        if timer:
+            dialog.after_cancel(timer)
+        results.delete(0, 'end')
+        timer = dialog.after(125, update)
+
+    def move(delta):
+        if hits and results.curselection():
+            row = max(0, min(len(hits)-1, results.curselection()[0]+delta))
+            results.selection_clear(0, 'end')
+            results.selection_set(row)
+            results.see(row)
+        return 'break'
+
+    def accept(_):
+        if timer:
+            dialog.after_cancel(timer)
+            update()
+        if not results.curselection():
+            return
+        hit = hits[results.curselection()[0]]
+        dialog.destroy()
+        i = hit['index']
+        if mode == 'commands':
+            return action(commands[i][1])
+        target = entries[i]
+        if target != path:
+            action('open', target)
+        if target == path:
+            editor.focus_set()
+            if hit['line']:
+                editor.mark_set('insert', f"{hit['line']}.0")
+                editor.see('insert')
+                position()
+
+    query = tk.StringVar(dialog)
+    field.configure(textvariable=query)
+    query.trace_add('write', filter_changed)
+    field.query = query
+    field.bind('<Down>', lambda _: move(1))
+    field.bind('<Up>', lambda _: move(-1))
+    dialog.bind('<Return>', accept)
+    results.bind('<Double-Button-1>', accept)
+    dialog.bind('<Escape>', lambda _: dialog.destroy())
+    dialog.wait_visibility()
+    dialog.grab_set()
+    field.focus_set()
+    update()
+    return dialog
+
+
 def action(event, chosen=None):
     try:
-        if event=='open':
+        if event == 'commands' or event in navigation:
+            navigator(event)
+        elif event=='open':
             name = chosen or filedialog.askopenfilename(filetypes=[('Blood','*.blood')])
             if name and leave():
                 file = Path(name)
@@ -367,7 +479,7 @@ files.bind('<<ListboxSelect>>', pick)
 editor.bind('<<Modified>>', changed)
 editor.bind('<KeyRelease>', position)
 editor.bind('<ButtonRelease-1>', position)
-for key, event in [('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
+for key, event in [('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
     root.bind('<Control-'+key+'>', lambda _, name=event: action(name))
 root.protocol('WM_DELETE_WINDOW', close)
 load(ui['screen'])
@@ -382,6 +494,9 @@ if '--smoke' in sys.argv:
         save(file)
         assert 'Merhaba' in file.read_text(encoding='utf8')
         assert len(entries)==2
+        dialog = navigator('files')
+        assert dialog.winfo_children()[1].size() == 2
+        dialog.destroy()
         highlight()
         assert editor.tag_ranges('syntax'+str(0xff6481))
         if os.environ.get('STUDIO_CAPTURE'):

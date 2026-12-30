@@ -10,6 +10,7 @@ private enum Kind: String, CaseIterable, Codable {
   case task = "Task"
   case progress = "Progress"
   case reset = "Reset"
+  case section = "Section"
 
   var filled: Bool { self == .button || self == .task || self == .reset }
   var symbol: String {
@@ -21,6 +22,7 @@ private enum Kind: String, CaseIterable, Codable {
     case .task: return "checkmark.circle"
     case .progress: return "chart.bar"
     case .reset: return "arrow.counterclockwise"
+    case .section: return "rectangle.stack"
     }
   }
   var help: String {
@@ -32,6 +34,9 @@ private enum Kind: String, CaseIterable, Codable {
     case .progress: return "Counts completed tasks on this screen."
     case .task: return "Tap in the running app to mark it done. Color applies when checked."
     case .reset: return "Clears completed tasks on this screen."
+    case .section:
+      return
+        "Groups the layers below this header until the next section. Drag a layer across the header to change its group."
     }
   }
 }
@@ -48,6 +53,31 @@ private struct Element: Codable {
     tint = kind == .title || kind == .toggle ? 3 : kind == .text ? 4 : 0
   }
 
+}
+
+private final class DesignControl: NSButton {
+  var track: ((NSEvent, Bool) -> Void)?
+  override func mouseDown(with event: NSEvent) {
+    guard let track, let window, isEnabled else {
+      super.mouseDown(with: event)
+      return
+    }
+    let start = event.locationInWindow
+    var dragging = false
+    while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+      let point = next.locationInWindow
+      if next.type == .leftMouseUp {
+        if dragging {
+          track(next, true)
+        } else if bounds.contains(convert(point, from: nil)) {
+          performClick(nil)
+        }
+        return
+      }
+      if hypot(start.x - point.x, start.y - point.y) >= 4 { dragging = true }
+      if dragging { track(next, false) }
+    }
+  }
 }
 
 final class Designer: NSObject, NSTextFieldDelegate {
@@ -112,12 +142,20 @@ final class Designer: NSObject, NSTextFieldDelegate {
   private var undoButton: NSButton!, redoButton: NSButton!, apply: NSButton!, up: NSButton!,
     down: NSButton!, codeButton: NSButton!
   private var tone = 0
+  private let guide = NSView()
 
   @discardableResult private func control(
     _ title: String, _ symbol: String, _ action: Selector, _ host: NSView, _ x: CGFloat,
     _ y: CGFloat, _ w: CGFloat, _ h: CGFloat = 32
   ) -> NSButton {
-    let b = NSButton(title: title, target: self, action: action)
+    let b = DesignControl(title: title, target: self, action: action)
+    let adding = action == #selector(add(_:))
+    if adding || action == #selector(selectItem(_:)) {
+      b.track = { [weak self, weak b] event, finished in
+        guard let self, let b else { return }
+        self.drag(event, finished: finished, index: b.tag, adding: adding)
+      }
+    }
     b.identifier = .init(title)
     b.font = .systemFont(ofSize: 13, weight: .medium)
     b.isBordered = false
@@ -163,7 +201,9 @@ final class Designer: NSObject, NSTextFieldDelegate {
         519 - CGFloat(i / 2) * 41, 106, 34)
       b.tag = i
     }
-    control("Sample", "wand.and.stars", #selector(sampleScreen), host, 130, 396, 106, 34)
+    control("Sample", "wand.and.stars", #selector(sampleScreen), bar, 466, 13, 108)
+    fill(guide, ink(0xFF5369))
+    place(label("Drag to the screen or layers", 11), in: host, 18, 374, 215, 17)
     place(label("Layers", 15, .white), in: host, 18, 348, 130, 24)
     control("Clear", "", #selector(clear), host, 174, 347, 62, 26)
     place(outline, in: host, 10, 12, 233, 322)
@@ -279,7 +319,9 @@ final class Designer: NSObject, NSTextFieldDelegate {
     let tasks = items.filter { $0.kind == .task }.count
     var y = max(
       preview.contentSize.height,
-      heights.reduce(0, +) + 40 + CGFloat(18 * items.count) + (hasButton ? 28 : 0))
+      heights.reduce(0, +) + 40
+        + CGFloat(18 * items.count + 28 * items.filter { $0.kind == .section }.count)
+        + (hasButton ? 28 : 0))
     components.frame.size = NSSize(width: width, height: y)
     layers.frame.size = NSSize(
       width: outline.contentSize.width,
@@ -290,10 +332,25 @@ final class Designer: NSObject, NSTextFieldDelegate {
     }
     var highlight = NSRect.zero
     y -= 18
+    var card: NSView?
+    let cardColor = ink(0x1B1C22)
     for (i, e) in items.enumerated() {
+      if e.kind == .section {
+        if card != nil { y -= 14 }
+        let group = NSView()
+        let end = items[(i + 1)...].firstIndex(where: { $0.kind == .section }) ?? items.count
+        let length = heights[i..<end].reduce(0, +) + CGFloat(end - i - 1) * 18 + 28
+        place(group, in: components, 18, y - length, width - 36, length)
+        fill(group, cardColor)
+        group.layer?.cornerRadius = 16
+        card = group
+        y -= 14
+      }
+      let indent: CGFloat = card != nil && e.kind != .section ? 16 : 0
+      let inset: CGFloat = card == nil ? 18 : 32
       let layer = control(
-        "  " + e.caption, e.kind.symbol, #selector(selectItem(_:)), layers, 2,
-        layers.bounds.height - 36 * CGFloat(i + 1), layers.bounds.width - 5, 32)
+        "  " + e.caption, e.kind.symbol, #selector(selectItem(_:)), layers, 2 + indent,
+        layers.bounds.height - 36 * CGFloat(i + 1), layers.bounds.width - 5 - indent, 32)
       layer.alignment = .left
       layer.tag = i
       layer.lineBreakMode = .byTruncatingTail
@@ -305,16 +362,19 @@ final class Designer: NSObject, NSTextFieldDelegate {
         ? "○  " + e.caption : e.kind == .progress ? e.caption + " 0 / " + String(tasks) : e.caption
       y -= heights[i]
       let entry = control(
-        text, "", #selector(selectItem(_:)), components, 18, y, width - 36, heights[i])
+        text, "", #selector(selectItem(_:)), components, inset, y, width - 2 * inset, heights[i])
       entry.tag = i
       entry.font = .systemFont(
         ofSize: CGFloat(e.size),
-        weight: e.kind == .title ? .bold : e.kind.filled ? .semibold : .regular)
+        weight: e.kind == .title || e.kind == .section
+          ? .bold : e.kind.filled ? .semibold : .regular)
       entry.alignment = e.kind.filled ? .center : .left
       entry.contentTintColor = e.kind == .task ? .white : e.kind.filled ? .black : color
       entry.toolTip = text
       entry.lineBreakMode = .byTruncatingTail
-      fill(entry, e.kind == .task ? ink(0x242631) : e.kind.filled ? color : base)
+      fill(
+        entry,
+        e.kind == .task ? ink(0x242631) : e.kind.filled ? color : card == nil ? base : cardColor)
       entry.layer?.cornerRadius = e.kind.filled ? 14 : 4
       if e.kind == .toggle {
         let toggle = NSSwitch()
@@ -323,7 +383,7 @@ final class Designer: NSObject, NSTextFieldDelegate {
         toggle.tag = i
         toggle.action = #selector(selectItem(_:))
         entry.frame.size.width -= 56
-        place(toggle, in: components, width - 68, y + heights[i] / 2 - 13, 44, 26)
+        place(toggle, in: components, width - inset - 50, y + heights[i] / 2 - 13, 44, 26)
       }
       if i == selected {
         entry.layer?.borderWidth = 1.5
@@ -332,8 +392,51 @@ final class Designer: NSObject, NSTextFieldDelegate {
       }
       y -= 18
     }
+    if card != nil { y -= 14 }
     if hasButton { place(label("Taps  0", 14, .white), in: components, 18, y - 22, 160, 22) }
     if valid && update { components.scrollToVisible(highlight) }
+  }
+
+  private func drag(_ event: NSEvent, finished: Bool, index: Int, adding: Bool) {
+    guide.removeFromSuperview()
+    guard
+      let doc = [layers, components].first(where: {
+        $0.visibleRect.contains($0.convert(event.locationInWindow, from: nil))
+      })
+    else { return }
+    if !finished { doc.autoscroll(with: event) }
+    let point = doc.convert(event.locationInWindow, from: nil)
+    let entries = doc.subviews.compactMap { $0 as? DesignControl }
+    let slot = entries.firstIndex { point.y > $0.frame.midY } ?? entries.count
+    if !finished {
+      let y =
+        slot < entries.count
+        ? entries[slot].frame.maxY + 1 : (entries.last?.frame.minY ?? doc.bounds.maxY) - 4
+      place(
+        guide, in: doc, 5, min(doc.visibleRect.maxY - 3, max(doc.visibleRect.minY, y)),
+        doc.bounds.width - 10, 3)
+      return
+    }
+    let destination = !adding && slot > index ? slot - 1 : slot
+    if !adding && destination == index {
+      send("select", index)
+      return
+    }
+    var next = state
+    if adding {
+      guard let expanded = edit("add", index, from: next) else {
+        NSSound.beep()
+        return
+      }
+      next = expanded
+    } else {
+      next = Composition(items: items, selected: index)
+    }
+    guard let moved = edit("move", destination, from: next) else {
+      NSSound.beep()
+      return
+    }
+    replace(moved)
   }
 
   private func replace(_ next: Composition, typingNow: Bool = false) {
@@ -347,11 +450,14 @@ final class Designer: NSObject, NSTextFieldDelegate {
     render(!typingNow)
   }
 
-  private func send(_ action: String, _ index: Int = 0) {
+  private func edit(_ action: String, _ index: Int, from value: Composition) -> Composition? {
     let edit = Edit(
-      state: state, action: action, index: index, text: caption.stringValue,
+      state: value, action: action, index: index, text: caption.stringValue,
       size: Int(size.titleOfSelectedItem ?? "") ?? 16, tint: tone)
-    guard let next: Composition = try? Blood.compose.decode(edit) else {
+    return try? Blood.compose.decode(edit)
+  }
+  private func send(_ action: String, _ index: Int = 0) {
+    guard let next = edit(action, index, from: state) else {
       NSSound.beep()
       return
     }
