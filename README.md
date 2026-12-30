@@ -31,6 +31,8 @@ To check or test an existing workspace, install Blood 0.0.27 on your PATH. Verif
 
 ![Studio editing a generated Focus mode screen with an iPhone simulator preview](docs/ios.png)
 
+![Blood Native Studio on Linux running from the packaged AppImage](docs/linux.png)
+
 ## Try it
 
 To build the Mac app from source, use an Apple Silicon Mac with Xcode, a simulator runtime, [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Python 3 and Node.js 24. Studio uses a local Blood Native checkout. From this repository, run the following if you don't already have that checkout.
@@ -134,7 +136,7 @@ BLOOD_BIN="$(command -v blood)" npm test --prefix mcp
 
 [Simulator smoke tests and release checklist](docs/TESTING.md)
 
-This is an early macOS development tool for Plasma starters with a single `app` package. Check and Test copy the app's src directory and the native package into an isolated workspace. Multi-package apps, breakpoints, app signing for distribution and physical device deployment are outside this release.
+Studio targets Plasma starters with a single `app` package. On Mac, Check and Test copy the app's src directory and the native package into an isolated workspace. Multi-package apps, breakpoints, app signing for distribution and physical device deployment are outside this release.
 
 ## Contributing
 
