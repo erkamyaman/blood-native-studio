@@ -1,0 +1,1 @@
+Package { name: "studio", entry: "studio.main", ffi: Ffi {}, caps: [.Process, .Env, .Fs, .Stdio] }

@@ -1,0 +1,67 @@
+namespace studio
+
+@derive(std.Json)
+pub struct Plan {
+    tool: str
+    args: Vec<str>
+}
+
+fn plan(action: str, target: str, path: str) -> Option<Plan> {
+    if target != "ios" && target != "android" { return .None }
+    match action {
+        "doctor" => .Some(Plan { tool: "plasma", args: ["doctor", target.clone()] })
+        "create" => .Some(Plan { tool: "plasma", args: ["create", path.clone()] })
+        "run" => .Some(Plan { tool: "plasma", args: ["run", target.clone(), path.clone()] })
+        "build" => {
+            let platform = if target == "ios" { "ios-sim" } else { "android" }
+            .Some(Plan { tool: "plasma", args: ["build", platform, path.clone()] })
+        }
+        "verify" => .Some(Plan { tool: "node", args: ["verify", "--structure", "--project", path.clone()] })
+        "test" => .Some(Plan { tool: "blood", args: ["test", "app"] })
+        "check" => .Some(Plan { tool: "blood", args: ["check", "app"] })
+        _ => .None
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.os.Libc } {
+        provide { std.sys.Host } {
+            provide { std.os.Argv } {
+                let args = std.os.args()
+                if args.len() != 3 { return 2u8 }
+                match plan(args[0], args[1], args[2]) {
+                    .Some(p) => {
+                        let _ = std.os.print(std.json.encode(p)) ?? ()
+                        0u8
+                    }
+                    .None => 2u8
+                }
+            }
+        }
+    }
+}
+
+test "simulator builds and runs use different targets" {
+    let b = plan("build", "ios", "/My App") ?? Plan { tool: "", args: [] }
+    assert b.args[1] == "ios-sim"
+    assert b.args[2] == "/My App"
+    let r = plan("run", "ios", "a") ?? Plan { tool: "", args: [] }
+    assert r.args[1] == "ios"
+}
+test "reject unsupported actions and platforms" {
+    assert plan("deploy", "ios", "") is .None
+    assert plan("build", "watch", "") is .None
+}
+
+test "android uses the plasma android build" {
+    let b = plan("build", "android", "/a") ?? Plan { tool: "", args: [] }
+    assert b.tool == "plasma"
+    assert b.args[1] == "android"
+}
+
+test "verification keeps project paths as one argument" {
+    let v = plan("verify", "android", "/My Project") ?? Plan { tool: "", args: [] }
+    assert v.args.len() == 4
+    assert v.args[1] == "--structure"
+    assert v.args[3] == "/My Project"
+}
