@@ -23,7 +23,19 @@ struct Tasks {
       guard let node = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) else {
         throw NSError(domain: "Studio", code: 1, userInfo: [NSLocalizedDescriptionKey: "Install Node.js 24 and reopen Studio."])
       }
-      paths = [kit.path, resources.appendingPathComponent("compiler/blood").path, node]
+      let cache = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                             appropriateFor: nil, create: true)
+        .appendingPathComponent("Blood Native Studio/Runtimes", isDirectory: true)
+      try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+      let target = cache.appendingPathComponent("de33a32-alpha1", isDirectory: true)
+      if !fm.fileExists(atPath: target.path) {
+        let staged = cache.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: staged) }
+        try fm.copyItem(at: kit, to: staged)
+        do { try fm.moveItem(at: staged, to: target) }
+        catch { if !fm.fileExists(atPath: target.path) { throw error } }
+      }
+      paths = [target.path, resources.appendingPathComponent("compiler/blood").path, node]
       return
     }
     paths = try String(contentsOf: resources.appendingPathComponent("paths"), encoding: .utf8)

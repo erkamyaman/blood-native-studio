@@ -113,6 +113,7 @@ extension Studio {
       place(line, in: view, 0, [142, 94, 65][i], 480, [18, 39, 23][i])
     }
     let create = button(text[3], "plus", "new")
+    create.showsBorderOnlyWhileMouseInside = false
     create.isBordered = true
     create.contentTintColor = nil
     create.bezelColor = ink(0xcf1438)

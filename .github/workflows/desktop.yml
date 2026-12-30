@@ -42,9 +42,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y clang-18 lld-18 xvfb xauth imagemagick
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+          echo "STUDIO_CAPTURE=$PWD/dist/Studio-Linux.png" >> "$GITHUB_ENV"
       - run: blood pkg fetch
       - run: blood test studio
-          echo "STUDIO_CAPTURE=$PWD/dist/Studio-Linux.png" >> "$GITHUB_ENV"
       - run: python desktop/package.py
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
