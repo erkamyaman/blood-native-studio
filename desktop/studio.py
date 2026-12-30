@@ -51,50 +51,95 @@ def button(parent, title, callback, primary=False):
     return widget
 
 
+from tkinter import ttk
+
+theme = ttk.Style()
+theme.theme_use('clam')
+theme.configure('TScrollbar', background='#42434e', troughcolor=bg, bordercolor=bg,
+                arrowcolor=muted, lightcolor=bg, darkcolor=bg, arrowsize=10, gripcount=0)
+theme.map('TScrollbar',background=[('active','#68697b'),('pressed','#88899b')])
 bar = tk.Frame(root, bg=panel)
 bar.pack(fill='x', pady=(0, 1))
-mark = tk.Canvas(bar, width=25, height=32, bg=panel, highlightthickness=0)
-mark.pack(side='left', padx=(17, 6))
-mark.create_polygon(12, 2, 22, 19, 2, 19, fill=accent)
+mark = tk.Canvas(bar, width=24, height=32, bg=panel, highlightthickness=0)
+mark.pack(side='left', padx=(16, 5))
+mark.create_polygon(12, 3, 22, 19, 2, 19, fill=accent)
 mark.create_oval(2, 9, 22, 29, fill=accent, outline='')
-label(bar, ui['title'], fg, 12, True).pack(side='left')
-for title, event in reversed(ui['actions']):
-    button(bar, title, lambda key=event: action(key), event == 'verify').pack(
-        side='right', padx=(2, 16 if event == 'verify' else 2), pady=12)
+label(bar, ui['title'], fg, -15, True).pack(side='left')
+for name, event in reversed(ui['actions']):
+    prefix={'design':'▦   ','check':'✓   ','test':'▷   ','verify':'▶   '}
+    action_button=button(bar,prefix.get(event,'')+name,lambda key=event:action(key),event=='verify')
+    if event=='design':
+        action_button.configure(fg='#c7baff')
+    action_button.pack(side='right',padx=(1,14 if event=='verify' else 1),pady=11)
 
 foot = tk.Frame(root, bg=panel)
 foot.pack(side='bottom', fill='x', pady=(1, 0))
-label(foot, '●   Plasma', accent, 9, True).pack(side='left', padx=16, pady=5)
-cursor = label(foot, '', muted, 9)
+label(foot, '●   Plasma', '#73d9b7', -12, True).pack(side='left', padx=16, pady=6)
+cursor = label(foot, '', muted, -12)
 cursor.pack(side='right', padx=16)
-status = label(foot, 'Starter screen', fg, 9)
+status = label(foot, 'Starter screen', fg, -12)
 status.pack(fill='x')
-side = tk.Frame(root, bg=panel, width=226)
+side = tk.Frame(root, bg=panel, width=236)
 side.pack(side='left', fill='y', padx=(0, 1))
 side.pack_propagate(False)
-label(side, 'Workspace', fg, 10, True).pack(fill='x', padx=16, pady=(20, 8))
-for title, event, key in ui['sidebar']:
-    row = tk.Frame(side, bg=panel)
-    row.pack(fill='x', padx=5)
-    button(row, title, lambda name=event: action(name)).pack(side='left')
-    label(row, key, muted, 8).pack(side='right', padx=12)
-tk.Frame(side, bg=border, height=1).pack(fill='x', padx=16, pady=16)
-project_name = label(side, 'FILES', muted, 9, True)
-project_name.pack(fill='x', padx=16, pady=(0, 8))
-files = tk.Listbox(side, bd=0, bg=panel, fg=fg, highlightthickness=0, activestyle='none',
-                   selectbackground=focus, selectforeground=accent, exportselection=False,
-                   selectborderwidth=4, cursor='hand2')
-files.pack(fill='both', expand=True, padx=8)
-tab = tk.Frame(root, bg=bg)
-tab.pack(fill='x')
-crumb = label(tab, '', fg, 10, True)
-crumb.pack(side='left', padx=16, pady=10)
-label(tab, 'Blood', accent, 9, True).pack(side='right', padx=18)
-output = tk.Frame(root, bg=panel)
-output.pack(side='bottom', fill='x')
-label(output, 'Output', fg, 9, True).pack(fill='x', padx=16, pady=(10, 3))
-log = tk.Text(output, font=(mono, 10), height=4, bg=panel, fg=fg, bd=0,
-              highlightthickness=0, padx=18, pady=5, wrap='word')
+label(side, 'Workspace', fg, -14, True).pack(fill='x', padx=16, pady=(18, 9))
+symbols={'new':'+','commands':'›_','open':'↗','copy':'▣','find':'⌕','devices':'▯','prompt':'✧'}
+for name, event, key in ui['sidebar']:
+    row = tk.Frame(side, bg=panel,height=34,cursor='hand2',takefocus=1)
+    row.pack(fill='x',padx=10)
+    row.pack_propagate(False)
+    label(row,symbols.get(event,'•'),'#b6a6ff',-15,True).pack(side='left',padx=(6,0))
+    label(row,name,fg,-13).place(x=32,rely=.5,anchor='w')
+    label(row,key,muted,-11).pack(side='right',padx=7)
+    def shade(r,color):
+        for widget in [r,*r.winfo_children()]:
+            widget.configure(bg=color)
+    for piece in [row,*row.winfo_children()]:
+        piece.bind('<Button-1>',lambda e,a=event:action(a))
+        piece.bind('<Enter>',lambda e,r=row:shade(r,border))
+        piece.bind('<Leave>',lambda e,r=row:shade(r,panel))
+    row.bind('<Return>',lambda e,a=event:action(a))
+    row.bind('<FocusIn>',lambda e,r=row:shade(r,border))
+    row.bind('<FocusOut>',lambda e,r=row:shade(r,panel))
+tk.Frame(side, bg=border, height=1).pack(fill='x',pady=14)
+project_name = label(side,'Files',fg,-13,True)
+project_name.pack(fill='x', padx=16, pady=(2,10))
+files=tk.Listbox(side,bd=0,bg=panel,fg='#d2d2dd',highlightthickness=0,activestyle='none',
+                 font=(sans,-13),selectbackground='#393149',selectforeground='#e5ddff',
+                 exportselection=False,selectborderwidth=0,cursor='hand2')
+files.pack(fill='both',expand=True,padx=10)
+tab=tk.Frame(root,bg=panel)
+tab.pack(fill='x',pady=(0,1))
+active=tk.Frame(tab,bg=bg)
+active.pack(side='left')
+tk.Frame(active,bg=accent,height=2).pack(fill='x')
+label(active,'◆',accent,-11).pack(side='left',padx=(16,6))
+crumb=label(active,'',fg,-13)
+crumb.pack(side='left',padx=(0,18),pady=10)
+def fold():
+    if log.winfo_manager():
+        log.pack_forget()
+        collapse.configure(text='Show output')
+    else:
+        log.pack(fill='x')
+        collapse.configure(text='Hide output')
+def wrap_lines():
+    wrapping=editor.cget('wrap')=='none'
+    editor.configure(wrap='char' if wrapping else 'none')
+    wrap_button.configure(text='Unwrap lines' if wrapping else 'Wrap lines')
+wrap_button=button(tab,'Wrap lines',wrap_lines)
+wrap_button.configure(fg=muted,font=(sans,-12))
+wrap_button.pack(side='right',padx=5)
+output=tk.Frame(root,bg=panel)
+output.pack(side='bottom',fill='x')
+outputbar=tk.Frame(output,bg=panel)
+outputbar.pack(fill='x')
+label(outputbar,'Output',fg,-13,True).pack(side='left',padx=16)
+collapse=button(outputbar,'Hide output',fold)
+collapse.configure(fg=muted,font=(sans,-12))
+collapse.pack(side='right',padx=6)
+log=tk.Text(output,font=(mono,-13),height=4,bg=panel,fg='#c4c6d1',bd=0,
+            highlightthickness=0,padx=18,pady=6,wrap='word')
 
 
 def report(title, content, color=fg):
@@ -110,13 +155,13 @@ report('Starter screen', 'Open src/main.blood to edit a project, or choose Desig
 area = tk.Frame(root, bg=bg)
 area.pack(fill='both', expand=True, pady=1)
 editor = tk.Text(area, undo=True, wrap='none', bg=bg, fg=fg, insertbackground=accent,
-                 font=(mono, 11), padx=9, pady=10, bd=0, highlightthickness=0,
+                 font=(mono, -14), padx=9, pady=10, bd=0, highlightthickness=0,
                  selectbackground=focus, selectforeground=fg, spacing3=3)
 gutter = tk.Canvas(area, width=48, bg=bg, highlightthickness=0)
 gutter.pack(side='left', fill='y')
-scroll = tk.Scrollbar(area, command=editor.yview, width=10)
+scroll = ttk.Scrollbar(area, command=editor.yview)
 scroll.pack(side='right', fill='y')
-horizontal = tk.Scrollbar(area, command=editor.xview, orient='horizontal', width=10)
+horizontal = ttk.Scrollbar(area, command=editor.xview, orient='horizontal')
 horizontal.pack(side='bottom', fill='x')
 editor.pack(fill='both', expand=True)
 path = project = pending = running = None
@@ -132,7 +177,7 @@ def redraw(first, last):
         info = editor.dlineinfo(index)
         if not info:
             break
-        gutter.create_text(41, info[1], text=index.split('.')[0], fill=muted, anchor='ne', font=(mono, 11))
+        gutter.create_text(41, info[1], text=index.split('.')[0], fill='#76788c', anchor='ne', font=(mono, -14))
         index = editor.index(index + ' +1line')
 
 
@@ -194,7 +239,7 @@ def refresh():
         entries = [project/p for p in json.loads(core('project', *names))]
         if path not in entries:
             entries.append(path)
-    project_name.configure(text=project.name if project else 'FILES')
+    project_name.configure(text='▾   '+(project.name if project else 'Files'))
     files.delete(0, 'end')
     for file in entries:
         title = file.relative_to(project).as_posix() if project else file.name if file else 'Untitled.blood'
@@ -305,7 +350,10 @@ def designer():
     top = tk.Frame(dialog,bg=panel,height=56)
     top.pack(fill='x',pady=(0,1))
     top.pack_propagate(False)
-    title(top,'  ◆',20,True,accent).pack(side='left',padx=(8,7))
+    logo=tk.Canvas(top,width=24,height=32,bg=panel,highlightthickness=0)
+    logo.pack(side='left',padx=(16,6))
+    logo.create_polygon(12,3,22,19,2,19,fill=accent)
+    logo.create_oval(2,9,22,29,fill=accent,outline='')
     title(top,'Studio',16,True).pack(side='left')
     title(top,'  /  Screen designer',13,False,muted).pack(side='left')
     chip(top,'Use screen  →',lambda:apply(),118,True).pack(side='right',padx=(4,14))
@@ -337,9 +385,13 @@ def designer():
     templates.pack(side='bottom',pady=12)
     chip(templates,'Blank',lambda:change(dict(items=[],selected=0)),93).pack(side='left',padx=3)
     chip(templates,'Sample',lambda:change(dict(items=ui['form'],selected=0)),93).pack(side='left',padx=3)
-    layers = tk.Listbox(left,bg=panel,fg='#d2d2dd',bd=0,highlightthickness=0,
-                        font=(sans,-13),selectborderwidth=7,relief='flat',activestyle='none',
-                        selectbackground='#393149',selectforeground='#e5ddff',exportselection=False)
+    theme.configure('Layer.Treeview',background=panel,fieldbackground=panel,foreground='#d2d2dd',
+                    font=(sans,-13),rowheight=32,borderwidth=0,relief='flat')
+    theme.layout('Layer.Treeview',[('Treeview.treearea',{'sticky':'nswe'})])
+    theme.map('Layer.Treeview',background=[('selected','#393149')],foreground=[('selected','#e5ddff')])
+    layers=ttk.Treeview(left,columns=('name',),show='',style='Layer.Treeview',selectmode='browse')
+    layers.column('name',width=190,anchor='w')
+    guide=tk.Frame(layers,bg=violet,height=2)
     layers.pack(fill='both',expand=True,padx=10,pady=(0,12))
     title(right,'Properties',14,True).pack(anchor='w',padx=16,pady=(19,0))
     rule(right)
@@ -412,7 +464,7 @@ def designer():
             taps+=1
         draw()
     def draw():
-        layers.delete(0,'end')
+        layers.delete(*layers.get_children())
         canvas.delete('all')
         items=state['items']
         idx=state['selected']
@@ -469,7 +521,7 @@ def designer():
                 section_top=y
                 y+=15
             ico=icons[ui['controls'].index(k)]
-            layers.insert('end',('    ' if nested and k!='Section' else '')+ico+'    '+(text[:18] or k))
+            layers.insert('','end',iid=str(i),values=(('       ' if nested and k!='Section' else '  ')+ico+'    '+(text[:18] or k),))
             tint=ui['palette'][it['tint']]
             buttonlike=k in ('Button','Reset','Task')
             solid=k in ('Button','Reset') or (k=='Task' and i in checked)
@@ -510,14 +562,14 @@ def designer():
             canvas.create_text(w/2,start+height/2,text='Add your first component',fill=muted,font=(sans,-14))
         if y+36>end:
             end=y+36
-            for shape,pad,r in [(shell,7,42),(face,0,36)]:
+            for shape in (shell,face):
                 coords=canvas.coords(shape)
                 canvas.coords(shape,*[v+(end-start-height) if j%2 and v>start+height/2 else v for j,v in enumerate(coords)])
         box(canvas,w/2-48,end-16,96,4,2,'#dddde3')
         canvas.configure(scrollregion=(0,0,w,max(h,end+22)))
         if items:
-            layers.selection_set(idx)
-            layers.see(idx)
+            layers.selection_set(str(idx))
+            layers.see(str(idx))
         note.configure(text='Interactive mockup    ·    Tap the controls' if testing else f'Design preview    ·    {len(items)} layers')
         if code.winfo_manager():
             code.configure(state='normal')
@@ -552,15 +604,35 @@ def designer():
     caption.bind('<Return>',rename)
     caption.bind('<FocusOut>',rename)
     def drop(event):
-        if state['items'] and 0<=event.y<layers.winfo_height() and 0<=event.x<layers.winfo_width():
-            edit('move',layers.nearest(event.y))
+        guide.place_forget()
+        row = layers.identify_row(event.y)
+        if row and 0<=event.x<layers.winfo_width():
+            edit('move',int(row))
         return 'break'
     def select(event):
-        if state['items']:
-            edit('select',layers.nearest(event.y))
+        row = layers.identify_row(event.y)
+        if row:
+            layers.focus_set()
+            edit('select',int(row))
+        return 'break'
+    def dragging(event):
+        row = layers.identify_row(event.y)
+        guide.place_forget()
+        if event.y < 0 or event.y >= layers.winfo_height():
+            layers.yview_scroll(-1 if event.y<0 else 1,'units')
+        elif row and int(row)!=state['selected']:
+            x,y,width,height=layers.bbox(row)
+            guide.place(x=x,y=y+(height-2 if int(row)>state['selected'] else 0),width=width)
         return 'break'
     layers.bind('<Button-1>',select)
+    layers.bind('<B1-Motion>',dragging)
     layers.bind('<ButtonRelease-1>',drop)
+    def step_layer(delta):
+        if state['items']:
+            edit('select',max(0,min(len(state['items'])-1,state['selected']+delta)))
+        return 'break'
+    layers.bind('<Up>',lambda _:step_layer(-1))
+    layers.bind('<Down>',lambda _:step_layer(1))
     def history(src,dst):
         if src:
             dst.append(state)
@@ -1013,14 +1085,20 @@ if '--smoke' in sys.argv:
             pass
         else:
             raise AssertionError('Duplicate project overwritten')
-        src = Path(tmp)/'src'
-        src.mkdir()
+        src = Path(tmp)/'counter'/'src'
+        src.mkdir(parents=True)
         (src/'package.blood').write_bytes(b'Package { name: "app" }')
         file = src/'main.blood'
         load(core('design','Merhaba 🩸'))
         save(file)
         assert 'Merhaba' in file.read_text(encoding='utf8')
         assert len(entries)==2
+        fold()
+        assert not log.winfo_manager()
+        fold()
+        wrap_lines()
+        assert editor.cget('wrap')=='char'
+        wrap_lines()
         dialog = navigator('files')
         assert dialog.winfo_children()[1].size() == 2
         dialog.destroy()
@@ -1040,6 +1118,10 @@ if '--smoke' in sys.argv:
         dialog.edit_layer('duplicate')
         dialog.edit_layer('caption',text='Passport')
         dialog.edit_layer('move',index=2)
+        dialog.edit_layer('add',4)
+        dialog.edit_layer('caption',text='Headphones')
+        dialog.edit_layer('add',4)
+        dialog.edit_layer('caption',text='Charger')
         dialog.edit_layer('add',5)
         dialog.edit_layer('caption',text='Packed')
         dialog.edit_layer('add',6)
@@ -1059,7 +1141,10 @@ if '--smoke' in sys.argv:
         dialog.play()
         dialog.touch(2)
         assert dialog.checked=={2}
-        dialog.touch(5)
+        if os.environ.get('STUDIO_CAPTURE'):
+            dialog.update()
+            subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-try.png')],check=True)
+        dialog.touch(7)
         assert not dialog.checked
         dialog.play()
         dialog.toggle_code()
