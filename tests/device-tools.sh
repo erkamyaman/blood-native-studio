@@ -19,4 +19,4 @@ esac
 ADB
 chmod +x "$work/sdk/platform-tools/adb"
 xcrun swiftc -j 4 -import-objc-header dist/Core.h dist/libStudio.a mac/*.swift tests/DeviceToolTests.swift -o "$work/test"
-ANDROID_HOME="$work/sdk" "$work/test" "$work"
+ANDROID_HOME="$work/sdk" "$work/test" "$work" "$(cd "$work" && pwd -P | tr -d '\n' | shasum -a 256 | cut -c1-20)"

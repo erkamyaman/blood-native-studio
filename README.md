@@ -23,7 +23,7 @@ The video shows the macOS development build. The alpha downloads below predate t
 
 [Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Linux-x86_64.AppImage)
 
-**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes the Plasma runtime. Install Blood 0.0.28 in `~/.blood/bin`, Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
+**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes the Plasma runtime. For the Mac alpha download, install Blood 0.0.27 in `~/.blood/bin`, Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
 
 **Windows and Linux** have an early editor. Extract the entire Windows ZIP and run `Studio.exe`. On Linux run `chmod +x Studio-Linux-x86_64.AppImage` and open it. The AppImage was tested on Ubuntu 24.04 using `--appimage-extract-and-run`. Compatibility with older distributions varies.
 

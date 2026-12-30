@@ -117,9 +117,14 @@ struct DeviceTools {
       }
       return "dev.bloodnative.plasma." + name
     }
-    let path = project.resolvingSymlinksInPath().standardizedFileURL.path
+    // Plasma hashes the physical path returned by pwd -P, including /private.
+    guard let physical = realpath(project.path, nil) else {
+      throw Failure("Cannot resolve the project folder.")
+    }
+    defer { free(physical) }
+    let path = String(cString: physical)
     if let tasks = try? Tasks(),
-      path
+      project.resolvingSymlinksInPath().path
         == URL(fileURLWithPath: tasks.paths[0]).appendingPathComponent("examples/tour")
         .resolvingSymlinksInPath().path
     {

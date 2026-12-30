@@ -46,6 +46,9 @@ struct AssistantTests {
     let paths = bin.appendingPathComponent("paths")
     try "/runtime\n/compiler\n\(bin.path)/node\n".write(
       to: paths, atomically: true, encoding: .utf8)
+    let selected = UUID().uuidString
+    let planned = try Tasks().prepare("run", "ios", bin, "", preparedSimulator: selected)
+    precondition(planned.0.arguments?.contains(selected) == true)
     for name in ["codex", "claude"] {
       let exe = bin.appendingPathComponent(name)
       let script =
@@ -66,6 +69,10 @@ struct AssistantTests {
       try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: exe.path)
       precondition(tryPath() == bin.path + "/node")
       let prompt = "Check tap → back. Keep $HOME and quotes ' intact."
+      studio.resolving = UUID()
+      studio.runAssistant(prompt, codex: name == "codex")
+      precondition(studio.running == nil)
+      studio.resolving = nil
       studio.runAssistant(prompt, codex: name == "codex")
       let until = Date().addingTimeInterval(8)
       while studio.running != nil && Date() < until {

@@ -541,7 +541,8 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       return
     }
     do {
-      let (task, temp, command) = try Tasks().prepare(action, platform, dir, name, serial: resolved ?? serial)
+      let (task, temp, command) = try Tasks().prepare(
+        action, platform, dir, name, serial: resolved ?? serial, preparedSimulator: resolved)
       let checkedFile = file
       let checkedText = saved
       let pipe = Pipe()

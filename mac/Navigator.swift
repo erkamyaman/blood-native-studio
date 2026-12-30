@@ -5,6 +5,16 @@ struct NavigationHit: Decodable {
   let title: String
 }
 
+private final class NavigationTable: NSTableView {
+  override func keyDown(with event: NSEvent) {
+    switch event.keyCode {
+    case 36, 76: (delegate as? Navigator)?.accept()
+    case 53: NSApp.stopModal()
+    default: super.keyDown(with: event)
+    }
+  }
+}
+
 final class Navigator: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
   private let mode: String
   private let names: [String]
@@ -13,7 +23,7 @@ final class Navigator: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, N
     contentRect: NSRect(x: 0, y: 0, width: 650, height: 390), styleMask: [.titled],
     backing: .buffered, defer: false)
   private let field = NSSearchField()
-  private let list = NSTableView()
+  private let list = NavigationTable()
   private let info = label("")
   private var results: [NavigationHit] = []
   private var chosen: NavigationHit?

@@ -8,6 +8,10 @@ struct DeviceToolTests {
       project: project, target: "emulator-5554", android: true, resources: project)
     let app = try tools.identifier()
     precondition(app == "dev.bloodnative.plasma.cabinbag")
+    try FileManager.default.removeItem(at: project.appendingPathComponent("plasma.name"))
+    let unnamed = try tools.identifier()
+    precondition(unnamed == "dev.bloodnative.local.app" + CommandLine.arguments[2])
+    try "cabinbag".write(to: project.appendingPathComponent("plasma.name"), atomically: true, encoding: .utf8)
     let entries = """
       123   0   UIKitApplication:dev.bloodnative.plasma.cabinbag2[foo]
       432   0   UIKitApplication:dev.bloodnative.plasma.cabinbag[foo]

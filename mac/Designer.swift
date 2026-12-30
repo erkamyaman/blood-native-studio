@@ -399,12 +399,20 @@ final class Designer: NSObject, NSTextFieldDelegate {
 
   private func drag(_ event: NSEvent, finished: Bool, index: Int, adding: Bool) {
     guide.removeFromSuperview()
+    if !finished {
+      for view in [layers, components] {
+        let point = view.convert(event.locationInWindow, from: nil)
+        if view.visibleRect.insetBy(dx: 0, dy: -30).contains(point) {
+          view.autoscroll(with: event)
+          break
+        }
+      }
+    }
     guard
       let doc = [layers, components].first(where: {
         $0.visibleRect.contains($0.convert(event.locationInWindow, from: nil))
       })
     else { return }
-    if !finished { doc.autoscroll(with: event) }
     let point = doc.convert(event.locationInWindow, from: nil)
     let entries = doc.subviews.compactMap { $0 as? DesignControl }
     let slot = entries.firstIndex { point.y > $0.frame.midY } ?? entries.count

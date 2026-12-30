@@ -56,7 +56,8 @@ struct Tasks {
   }
 
   func prepare(
-    _ action: String, _ target: String, _ root: URL, _ name: String, serial: String? = nil
+    _ action: String, _ target: String, _ root: URL, _ name: String, serial: String? = nil,
+    preparedSimulator: String? = nil
   ) throws -> (
     Process, URL?, String
   ) {
@@ -66,6 +67,9 @@ struct Tasks {
     var device = ""
     if let android, action == "run" || action == "snapshot" {
       device = try AndroidTools.selected(serial, from: android.devices())
+    } else if target == "ios", action == "run", let id = preparedSimulator,
+      UUID(uuidString: id) != nil {
+      device = id
     } else if target == "ios", action == "run" || action == "snapshot" {
       let sim = try Simulator.selected(serial, from: Simulator.list())
       guard sim.booted else { throw Simulator.Failure("Click Run to start the selected simulator.") }
