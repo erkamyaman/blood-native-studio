@@ -5,14 +5,14 @@ from pathlib import Path
 import tempfile
 
 DEFAULT = dict(theme='Graphite', size=14, sidebar='Left', width=236, output=4,
-               numbers=True, wrap=False, folded=False)
+               last_side='Left', tab_size=4, numbers=True, wrap=False, folded=False)
 THEMES = {
     'Graphite': ('#101115', '#eeeeF4', '#393149', '#8990a3', '#ff5369'),
     'Midnight': ('#0b182b', '#e4efff', '#264a71', '#8aa5c7', '#75c7ff'),
     'Ink': ('#000000', '#ffffff', '#594500', '#cccccc', '#ffdd62'),
 }
 OPTIONS = dict(theme=tuple(THEMES), size=range(11,25), sidebar=('Left','Right','Hidden'),
-               width=range(220,401), output=range(2,13), numbers=(False,True),
+               last_side=('Left','Right'), tab_size=(2,4,8), width=range(220,401), output=range(2,13), numbers=(False,True),
                wrap=(False,True), folded=(False,True))
 
 

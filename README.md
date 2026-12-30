@@ -31,7 +31,7 @@ To check or test an existing workspace, install Blood 0.0.28 on your PATH. Verif
 
 ### Customize the Windows and Linux workbench
 
-In a source build, choose **Customize** or press **Ctrl+,**. Preview Graphite, Midnight or Ink, choose an editor font size, move the workspace panel to either side or hide it, and change its width. Adjust output rows, wrapping and line numbers independently. **Cancel** restores the previous layout. **Reset defaults** previews the original layout until you save.
+In a source build, choose **Customize** or press **Ctrl+,**. Preview Graphite, Midnight or Ink, choose a font size and tab width, move the workspace panel to either side or hide it, and change its width. Adjust output rows, wrapping and line numbers independently. **Cancel** restores the previous layout. **Reset defaults** previews the original layout until you save.
 
 Use **Ctrl+B** to toggle the workspace panel and **Ctrl++** or **Ctrl+-** to zoom. Preferences are local to your account and apply across projects. They live in `Blood Native Studio/workbench.json` under %APPDATA% on Windows or XDG_CONFIG_HOME (normally ~/.config) on Linux. Alpha 4 predates these settings.
 

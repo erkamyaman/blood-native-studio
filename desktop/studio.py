@@ -1105,6 +1105,9 @@ navigation = {'files': 'Quick Open', 'search': 'Find in Project', 'symbols': 'Go
 def navigator(mode):
     commands = [row[:2] for row in ui['sidebar'] + ui['actions'] if row[1] != 'commands']
     commands += [(title, key) for key, title in navigation.items()]
+    commands += [('Customize workspace','customize'),('Toggle workspace panel','toggle-side'),
+                 ('Toggle line wrapping','toggle-wrap'),('Toggle output','toggle-output'),
+                 ('Find and replace','replace')]
     names = [files.get(i).strip() for i in range(len(entries))]
     values = []
     skipped = False
@@ -1290,6 +1293,14 @@ def action(event, chosen=None):
     try:
         if event == 'commands' or event in navigation:
             navigator(event)
+        elif event=='customize':
+            customize()
+        elif event=='toggle-side':
+            toggle_side()
+        elif event=='toggle-wrap':
+            wrap_lines()
+        elif event=='toggle-output':
+            fold()
         elif event=='new':
             folder = filedialog.askdirectory(title='Choose a parent folder')
             name = simpledialog.askstring('New Plasma project','Project name') if folder else None
@@ -1354,6 +1365,8 @@ def apply_layout():
     surface,ink,selection,_,caret=preferences.THEMES[prefs['theme']]
     editor.configure(font=(mono,-prefs['size']),bg=surface,fg=ink,selectbackground=selection,
                      insertbackground=caret,wrap='char' if prefs['wrap'] else 'none')
+    space=font.Font(font=editor['font']).measure(' ')
+    editor.configure(tabs=(max(1,space)*prefs['tab_size'],))
     area.configure(bg=surface)
     gutter.configure(bg=surface,width=max(48,prefs['size']*4))
     gutter.pack_forget()
@@ -1361,6 +1374,7 @@ def apply_layout():
         gutter.pack(side='left',fill='y',before=scroll)
     side.pack_forget()
     if prefs['sidebar']!='Hidden':
+        prefs['last_side']=prefs['sidebar']
         side.configure(width=min(prefs['width'],max(220,root.winfo_width()-490)) if root.winfo_width()>1 else prefs['width'])
         side.pack(side=prefs['sidebar'].lower(),fill='y',padx=1,before=tab)
     log.configure(height=prefs['output'])
@@ -1380,6 +1394,10 @@ def adjust(key,value):
     return 'break'
 
 
+def toggle_side():
+    return adjust('sidebar',prefs['last_side'] if prefs['sidebar']=='Hidden' else 'Hidden')
+
+
 def customize(_=None):
     original=prefs.copy()
     window=tk.Toplevel(root,bg=panel)
@@ -1397,7 +1415,7 @@ def customize(_=None):
         apply_layout()
     for i,(key,name) in enumerate([('theme','Editor theme'),('size','Font size (px)'),
                                   ('sidebar','Workspace panel'),('width','Panel width (px)'),
-                                  ('output','Output rows')],2):
+                                  ('output','Output rows'),('tab_size','Tab width (spaces)')],2):
         label(body,name,fg,-13).grid(row=i,column=0,sticky='w',pady=7)
         var=(tk.IntVar if isinstance(prefs[key],int) else tk.StringVar)(window,prefs[key])
         fields[key]=var
@@ -1405,7 +1423,7 @@ def customize(_=None):
             values=list(preferences.OPTIONS[key]) if key!='width' else sorted(set([220,236,260,280,320,360,400,prefs[key]])))
         control.grid(row=i,column=1,sticky='ew',padx=(20,0))
         var.trace_add('write',preview)
-    for i,(key,name) in enumerate([('numbers','Show line numbers'),('wrap','Wrap long lines'),('folded','Collapse output')],7):
+    for i,(key,name) in enumerate([('numbers','Show line numbers'),('wrap','Wrap long lines'),('folded','Collapse output')],8):
         var=tk.BooleanVar(window,prefs[key])
         fields[key]=var
         tk.Checkbutton(body,text=name,variable=var,bg=panel,fg=fg,selectcolor=bg,activebackground=panel,
@@ -1423,7 +1441,7 @@ def customize(_=None):
             apply_layout()
         editor.focus_set()
     actions=tk.Frame(body,bg=panel)
-    actions.grid(row=10,column=0,columnspan=2,sticky='ew',pady=(16,0))
+    actions.grid(row=11,column=0,columnspan=2,sticky='ew',pady=(16,0))
     button(actions,'Reset defaults',reset).pack(side='left')
     button(actions,'Save',lambda:close_settings(True),True).pack(side='right')
     button(actions,'Cancel',close_settings).pack(side='right',padx=6)
@@ -1441,7 +1459,7 @@ button(tab,'Customize',customize).pack(side='right',padx=4)
 apply_layout()
 for widget in (root,editor):
     widget.bind('<Control-comma>',lambda _: (customize(),'break')[1])
-    widget.bind('<Control-b>',lambda _:adjust('sidebar','Left' if prefs['sidebar']=='Hidden' else 'Hidden'))
+    widget.bind('<Control-b>',lambda _:toggle_side())
     for key,step in [('equal',1),('plus',1),('minus',-1)]:
         widget.bind('<Control-'+key+'>',lambda _,d=step:adjust('size',max(11,min(24,prefs['size']+d))))
 
@@ -1523,6 +1541,10 @@ if '--smoke' in sys.argv:
             subprocess.run(['import','-window',str(settings.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-settings.png')],check=True)
         settings.finish(True)
         assert preferences.read(settings_file)==prefs and text()==original
+        toggle_side()
+        assert not side.winfo_manager()
+        toggle_side()
+        assert str(side.pack_info()['side'])=='right'
         settings=customize()
         settings.reset()
         assert prefs==preferences.DEFAULT
