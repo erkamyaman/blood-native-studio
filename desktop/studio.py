@@ -432,6 +432,36 @@ def designer():
     hint.pack(anchor='w',padx=16,pady=20)
     stage=tk.Frame(dialog,bg=paper)
     stage.pack(fill='both',expand=True)
+    preview_bar=tk.Frame(stage,bg=paper)
+    preview_bar.pack(fill='x',pady=(8,0))
+    presets=[('Phone',360,720),('Compact',320,568),('Wide',720,360)]
+    scales=[100,130,160,200]
+    profile=scale=0
+    def preview(next_profile,next_scale):
+        nonlocal profile,scale
+        profile,scale=next_profile,next_scale
+        name,pw,ph=presets[profile]
+        viewport.set_text(f'{name}   {pw} × {ph}  ▾')
+        zoom.set_text(f'Text   {scales[scale]}%  ▾')
+        canvas.yview_moveto(0)
+        draw()
+    def choices(anchor,labels,select):
+        menu=tk.Menu(anchor,tearoff=False,bg=surface,fg=fg,activebackground=violet,activeforeground=paper)
+        for j,value in enumerate(labels):
+            menu.add_command(label=value,command=lambda i=j:select(i))
+        def dismiss(_):
+            menu.after_idle(menu.destroy)
+            dialog.after_idle(dialog.grab_set)
+        menu.bind('<Unmap>',dismiss)
+        menu.tk_popup(anchor.winfo_rootx(),anchor.winfo_rooty()+anchor.winfo_height())
+    toolbar=tk.Frame(preview_bar,bg=paper)
+    toolbar.pack()
+    viewport=chip(toolbar,'Phone   360 × 720  ▾',lambda:choices(viewport,
+        [f'{name}   {pw} × {ph}' for name,pw,ph in presets],lambda j:preview(j,scale)),162)
+    viewport.pack(side='left',padx=3)
+    zoom=chip(toolbar,'Text   100%  ▾',lambda:choices(zoom,
+        [f'Text   {n}%' for n in scales],lambda j:preview(profile,j)),111)
+    zoom.pack(side='left',padx=3)
     note=title(stage,'',12,False,muted)
     note.pack(side='bottom',pady=12)
     canvas=tk.Canvas(stage,bg=paper,highlightthickness=0,width=260)
@@ -491,10 +521,12 @@ def designer():
         for x in range(w//2%20,w,20):
             for y in range(10,h,20):
                 canvas.create_line(x,y,x+2,y,fill='#2b2c36')
-        width=min(350,w-44,max(268,int((h-46)*.51)))
+        _,pw,ph=presets[profile]
+        ratio=min(1,(w-44)/pw,max(.75,(h-48)/720))
+        width=round(pw*ratio)
         x=(w-width)//2
         start=24
-        height=max(450,min(h-48,int(width*2.04)))
+        height=round(ph*ratio)
         end=start+height
         shell=box(canvas,x-7,start-7,width+14,height+14,42,'#292a32','#555662')
         face=box(canvas,x,start,width,height,36,'#08090d','#060608')
@@ -536,7 +568,7 @@ def designer():
             content=canvas.create_text(w/2 if buttonlike else a,y+pad,anchor='n' if buttonlike else 'nw',
                 text=text or ' ',fill=paper if solid else fg if k=='Task' else tint,
                 width=max(50,b-a-(52 if k=='Switch' else 16)),tags=tag,
-                font=(sans,-max(11,round(it['size']*width/385)),'normal' if k=='Text' else 'bold'))
+                font=(sans,-max(11,round(it['size']*ratio*scales[scale]/100)),'normal' if k=='Text' else 'bold'))
             bottom=canvas.bbox(content)[3]+pad
             rect=box(canvas,a,y,b-a,bottom-y,12,tint if solid else '#242631' if buttonlike else '#1b1c22' if nested else '#08090d',tag=tag)
             canvas.tag_lower(rect,content)
@@ -560,7 +592,9 @@ def designer():
             y+=28
         if not items:
             canvas.create_text(w/2,start+height/2,text='Add your first component',fill=muted,font=(sans,-14))
-        if y+36>end:
+        dialog.overflow=y+36>end
+        if dialog.overflow:
+            canvas.create_line(x,end-24,x+width,end-24,fill='#ffbc71',dash=(5,4),width=2)
             end=y+36
             for shape in (shell,face):
                 coords=canvas.coords(shape)
@@ -571,6 +605,12 @@ def designer():
             layers.selection_set(str(idx))
             layers.see(str(idx))
         note.configure(text='Interactive mockup    ·    Tap the controls' if testing else f'Design preview    ·    {len(items)} layers')
+        if dialog.overflow and not code.winfo_manager():
+            note.configure(text='Scroll below the amber line',fg='#ffbc71')
+        elif code.winfo_manager():
+            note.configure(text='Generated Blood  ·  Preview settings excluded',fg=muted)
+        else:
+            note.configure(fg=muted)
         if code.winfo_manager():
             code.configure(state='normal')
             code.delete('1.0','end')
@@ -640,12 +680,14 @@ def designer():
     def toggle():
         if code.winfo_manager():
             code.pack_forget()
+            preview_bar.pack(before=note,fill='x',pady=(8,0))
             canvas.pack(fill='both',expand=True)
             code_btn.set_text('‹ ›   Blood code')
         else:
             if testing:
                 play()
             canvas.pack_forget()
+            preview_bar.pack_forget()
             code.pack(fill='both',expand=True)
             code_btn.set_text('Design')
         draw()
@@ -669,6 +711,7 @@ def designer():
     def command(fn):
         rename()
         fn()
+    dialog.preview = preview
     dialog.play = play
     dialog.touch = touch
     dialog.checked = checked
@@ -687,6 +730,116 @@ def emulator_ids(data):
     return [m.group(1) for m in re.finditer(r'^(emulator-[0-9]+)\s+device\s*$',data,re.M)]
 
 
+def logcat_snapshot(adb, serial):
+    if not re.fullmatch(r'emulator-[0-9]+',serial):
+        raise ValueError('Choose a running emulator.')
+    def run(*args):
+        return subprocess.check_output([adb,'-s',serial,*args],timeout=8,creationflags=flags,
+                                       stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    if run('shell','getprop','ro.kernel.qemu').strip()!=b'1':
+        raise ValueError('Choose a running emulator.')
+    # A bounded dump avoids an orphaned streaming adb process when the window closes.
+    raw = run('logcat','-t','500','-v','threadtime','*:V')
+    return raw.decode('utf-8',errors='replace').replace('\0','�').splitlines()
+
+
+def logcat_rows(lines, level, query):
+    threshold = 'VDIWEF'.index(level)
+    needle = query.strip().casefold()
+    rows = []
+    for line in lines:
+        match = re.match(r'^\d\d-\d\d\s+[\d:.]+\s+\d+\s+\d+\s+([VDIWEF])\s',line)
+        if match and 'VDIWEF'.index(match[1])>=threshold and needle in line.casefold():
+            rows.append((match[1],line))
+    return rows
+
+
+def show_logcat(parent, adb, serial):
+    window = tk.Toplevel(parent,bg=bg)
+    window.title(f'Logcat   /   {serial}')
+    window.geometry('840x480')
+    window.minsize(560,300)
+    tools = tk.Frame(window,bg=panel)
+    tools.pack(fill='x')
+    label(tools,'Logcat',fg,-15,True).pack(side='left',padx=12)
+    query = tk.StringVar(window)
+    level = tk.StringVar(window,'Warn')
+    levels = ttk.Combobox(tools,textvariable=level,state='readonly',width=8,
+                          values=('Verbose','Debug','Info','Warn','Error','Fatal'))
+    levels.pack(side='left',padx=(0,10))
+    label(tools,'Filter',muted,-12).pack(side='left')
+    field = tk.Entry(tools,textvariable=query,bg=bg,fg=fg,insertbackground=fg,bd=0)
+    field.pack(side='left',fill='x',expand=True,padx=8,pady=9,ipady=4)
+    footer = label(window,'Connecting…',muted,-12)
+    footer.pack(side='bottom',anchor='w',padx=12,pady=6)
+    output = tk.Text(window,wrap='char',state='disabled',bg=bg,fg=fg,bd=0,
+                     highlightthickness=0,padx=12,pady=8,font=(mono,-12))
+    scroll = ttk.Scrollbar(window,command=output.yview)
+    scroll.pack(side='right',fill='y')
+    output.configure(yscrollcommand=scroll.set)
+    output.pack(fill='both',expand=True)
+    for key,color in [('W','#ffc266'),('E','#ff7889'),('F','#ff7889'),('D',muted),('V',muted)]:
+        output.tag_configure(key,foreground=color)
+    lines = []
+    paused = False
+    disconnected = False
+    results = queue.Queue()
+    def render(*_):
+        rows = logcat_rows(lines,level.get()[0],query.get())
+        output.configure(state='normal')
+        output.delete('1.0','end')
+        for tag,line in rows:
+            output.insert('end',line+'\n',tag)
+        output.configure(state='disabled')
+        output.see('end')
+        state = 'Disconnected. Resume to retry' if disconnected else ('Paused' if paused else 'Live')
+        footer.configure(text=f'{serial}    /    {state}    /    {len(rows)} matches in last 500 entries    /    All apps')
+    def toggle():
+        nonlocal paused,disconnected
+        paused = not paused
+        disconnected = False
+        pause.configure(text='Resume' if paused else 'Pause')
+        if not paused:
+            render()
+        else:
+            footer.configure(text=f'{serial}    /    Paused    /    All apps')
+    pause = button(tools,'Pause',toggle)
+    pause.pack(side='right',padx=6)
+    def read():
+        try:
+            results.put(logcat_snapshot(adb,serial))
+        except (OSError,ValueError,subprocess.SubprocessError):
+            results.put(None)
+    def start():
+        if paused:
+            window.after(200,start)
+            return
+        threading.Thread(target=read,daemon=True).start()
+        window.after(75,poll)
+    def poll():
+        nonlocal lines,disconnected
+        try:
+            snapshot = results.get_nowait()
+        except queue.Empty:
+            window.after(75,poll)
+            return
+        if not paused:
+            if snapshot is None:
+                toggle()
+                disconnected = True
+                lines = []
+                render()
+            elif snapshot!=lines or footer.cget('text')=='Connecting…':
+                lines = snapshot
+                render()
+        window.after(1000,start)
+    query.trace_add('write',render)
+    levels.bind('<<ComboboxSelected>>',render)
+    window.bind('<Escape>',lambda _: window.destroy())
+    field.focus_set()
+    start()
+
+
 def devices():
     adb = shutil.which('adb')
     if not adb:
@@ -699,9 +852,9 @@ def devices():
         raise ValueError('Install Android platform-tools and set ANDROID_HOME or put adb on PATH.')
     dialog = tk.Toplevel(root,bg=bg)
     dialog.title('Android emulators')
-    dialog.geometry('460x640')
+    dialog.geometry('520x640')
     label(dialog,'Android emulators',fg,14,True).pack(anchor='w',padx=16,pady=12)
-    status_line = label(dialog,'Start an emulator, select it and choose Preview.')
+    status_line = label(dialog,'Start an emulator and select Preview or Logcat.')
     status_line.pack(anchor='w',padx=16)
     choices = tk.Listbox(dialog,height=3,exportselection=False,bg=panel,fg=fg,selectbackground=focus,
                          selectforeground=accent,highlightthickness=0,bd=0)
@@ -755,7 +908,7 @@ def devices():
                 choices.delete(0,'end')
                 for name in value:
                     choices.insert('end',name)
-                status_line.configure(text='Choose a device to preview.' if value else 'No running emulators. Boot one and refresh.')
+                status_line.configure(text='Choose an emulator for Preview or Logcat.' if value else 'No running emulators. Boot one and refresh.')
             else:
                 try:
                     frame = tk.PhotoImage(data=value,format='png')
@@ -794,7 +947,12 @@ def devices():
                     Path(name).write_bytes(image)
                 except OSError as error:
                     messagebox.showerror('Save failed',str(error),parent=dialog)
-    for title,callback in [('Refresh',refresh),('Preview',start),('Pause',stop),('Save PNG',save_png)]:
+    def logs():
+        if choices.curselection():
+            show_logcat(dialog,adb,choices.get(choices.curselection()[0]))
+        else:
+            status_line.configure(text='Select a running emulator first.')
+    for title,callback in [('Refresh',refresh),('Preview',start),('Pause',stop),('Save PNG',save_png),('Logcat',logs)]:
         button(bar,title,callback,title=='Preview').pack(side='left')
     dialog.bind('<Escape>',lambda _: dialog.destroy())
     refresh()
@@ -1108,6 +1266,12 @@ if '--smoke' in sys.argv:
             root.update()
             subprocess.run(['import', '-window', str(root.winfo_id()), os.environ['STUDIO_CAPTURE']], check=True)
         assert emulator_ids('List of devices attached\nemulator-5554\tdevice\nusb123 device\nemulator-5556 offline\n')==['emulator-5554']
+        sample_logs = ['--------- beginning of main', '12-29 00:00:00.000 123 456 D Studio: Boot',
+                       '12-29 00:00:00.001 123 456 W Studio: Slow', '12-29 00:00:00.002 123 456 E App: Crash']
+        assert logcat_rows(sample_logs,'W','stuDio')==[('W',sample_logs[2])]
+        assert logcat_rows(sample_logs,'E','')==[('E',sample_logs[3])]
+        assert not logcat_rows(sample_logs,'F','crash')
+
         dialog=designer()
         dialog.edit_layer('add',0)
         dialog.edit_layer('caption',text='Cabin bag')
@@ -1144,6 +1308,15 @@ if '--smoke' in sys.argv:
         if os.environ.get('STUDIO_CAPTURE'):
             dialog.update()
             subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-try.png')],check=True)
+        dialog.preview(1,3)
+        assert dialog.overflow and dialog.checked=={2}
+        assert generate(dialog.get_items())==source
+        if os.environ.get('STUDIO_CAPTURE'):
+            dialog.update()
+            subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-compact.png')],check=True)
+        dialog.preview(2,0)
+        assert dialog.checked=={2}
+        dialog.preview(0,0)
         dialog.touch(7)
         assert not dialog.checked
         dialog.play()
