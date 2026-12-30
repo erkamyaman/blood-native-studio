@@ -1191,13 +1191,29 @@ def find_panel(replacing=False):
         if not needle:
             return
         start='sel.first' if back and editor.tag_ranges('sel') else 'insert'
-        count=tk.IntVar(dialog)
-        i=editor.search(needle,start,backwards=back,nocase=not exact.get(),exact=True,count=count)
-        if not i:
+        # Use the same literal matcher as Replace All. Tk 8.6 can crash on
+        # case-insensitive Text.search with non-BMP characters on Linux.
+        value=text()
+        offset=len(editor.get('1.0',start))
+        regex=re.compile(re.escape(needle),0 if exact.get() else re.I)
+        if back:
+            match=None
+            for candidate in regex.finditer(value):
+                if candidate.end()<=offset or match is None or match.end()>offset:
+                    match=candidate
+        else:
+            match=regex.search(value,offset) or regex.search(value)
+        if not match:
             message.configure(text='No matches')
             return
+        def index(pos):
+            line=value.count('\n',0,pos)+1
+            prefix=value[value.rfind('\n',0,pos)+1:pos]
+            column=editor.tk.call('string','length',prefix)
+            return f'{line}.{column}'
+        i=index(match.start())
         editor.tag_remove('sel','1.0','end')
-        editor.tag_add('sel',i,f'{i}+{count.get()}c')
+        editor.tag_add('sel',i,index(match.end()))
         editor.mark_set('insert','sel.last')
         editor.see(i)
         message.configure(text='Line '+i.split('.')[0])
@@ -1291,7 +1307,9 @@ for key, event in [('n','new'), ('d','devices'), ('k','prompt'), ('Shift-P','com
 root.protocol('WM_DELETE_WINDOW', close)
 load(ui['screen'])
 if '--smoke' in sys.argv:
-    print('Checking workspace',flush=True)
+    if sys.stderr is not None:
+        import faulthandler
+        faulthandler.enable()
     root.update()
     with tempfile.TemporaryDirectory() as tmp:
         starter = create_project(Path(tmp),'firstapp')
@@ -1317,6 +1335,12 @@ if '--smoke' in sys.argv:
         print('Checking controls[1].invoke()',flush=True)
         controls[1].invoke()
         assert editor.get('sel.first','sel.last')=='Merhaba'
+        fields[0].delete(0,'end')
+        fields[0].insert(0,'🩸')
+        controls[0].invoke()
+        assert editor.get('sel.first','sel.last')=='🩸'
+        fields[0].delete(0,'end')
+        fields[0].insert(0,'merhaba')
         ask=messagebox.askyesno
         try:
             messagebox.askyesno=lambda *args,**kwargs:True
