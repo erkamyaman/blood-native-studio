@@ -1,0 +1,47 @@
+name: Desktop
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            file: blood-0.0.27-linux-x86_64.tar.gz
+            sha: cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
+            asset: Studio-Linux-x86_64.AppImage
+          - os: windows-2025
+            file: blood-0.0.27-windows-x86_64.zip
+            sha: 38552892462cdf22eb3e1cf50a91ad9946105e298c2b87b2864ae0acc6eb0051
+            asset: Studio-Windows-x64.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - shell: bash
+        run: |
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.27/${{ matrix.file }} -o kit
+          echo '${{ matrix.sha }}  kit' | sha256sum -c -
+          mkdir toolchain
+          if [[ "$RUNNER_OS" = Windows ]]; then unzip -q kit -d toolchain; else tar -xzf kit -C toolchain; fi
+          compiler=$(find "$PWD/toolchain" -type f \( -name blood -o -name blood.exe \) | head -1)
+          test -n "$compiler"
+          folder=$(dirname "$compiler")
+          if [[ "$RUNNER_OS" = Windows ]]; then folder=$(cygpath -w "$folder"); fi
+          echo "$folder" >> "$GITHUB_PATH"
+      - run: python -m pip install pyinstaller==6.16.0
+      - run: blood pkg fetch
+      - run: blood test studio
+      - run: python desktop/package.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error

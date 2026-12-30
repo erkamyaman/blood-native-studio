@@ -1,0 +1,82 @@
+namespace studio
+
+fn starter() -> Vec<Element> {
+    [
+        Element { kind:"Title", caption:"Focus mode", size:32, tint:3 },
+        Element { kind:"Text", caption:"Choose what gets through.", size:16, tint:4 },
+        Element { kind:"Switch", caption:"Allow calls", size:16, tint:3 },
+        Element { kind:"Switch", caption:"Allow reminders", size:16, tint:3 },
+        Element { kind:"Button", caption:"Try a tap", size:16, tint:0 }
+    ]
+}
+
+@derive(std.Json)
+pub struct Desktop {
+    title: str
+    width: i64
+    height: i64
+    background: str
+    panel: str
+    foreground: str
+    accent: str
+    actions: Vec<Vec<str>>
+    screen: str
+}
+
+fn desktop() -> Desktop {
+    Desktop {
+        title:"Blood Native Studio", width:1100, height:760,
+        background:"#101114", panel:"#191a1f", foreground:"#f5f5f8", accent:"#ff5369",
+        actions:[["Open file","open"],["Save","save"],["Design","design"],["Check","check"],["Test","test"],["Verify","verify"]],
+        screen:design(starter())
+    }
+}
+
+fn desktop_event(event: str, args: Vec<str>) -> str {
+    match event {
+        "window" => std.json.encode(desktop())
+        "save" => dispatch(6,std.json.encode(args))
+        "highlight" => {
+            if args.len() != 1 { return "" }
+            dispatch(3,args[0])
+        }
+        "design" => {
+            if args.len() != 1 { return "" }
+            let controls = starter()
+            controls[0].caption = args[0].clone()
+            design(controls)
+        }
+        "check" | "test" | "verify" => {
+            if args.len() != 2 { return "" }
+            let op = if event == "verify" && args[1] != "rules" { "structure" } else { event.clone() }
+            let .Some(p) = plan(op,"android",args[0],"") else { return "" }
+            std.json.encode(p)
+        }
+        _ => ""
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.os.Libc } {
+        provide { std.sys.Host } {
+            provide { std.os.Argv } {
+                let args = std.os.args()
+                if args.len() != 1 { return 2u8 }
+                let .Ok(data) = try std.sys.Stdio.read_all_bytes(16777216) else { return 3u8 }
+                let .Ok(text) = try data.to_str() else { return 4u8 }
+                let .Ok(fields) = try std.json.decode<Vec<str>>(text) else { return 5u8 }
+                let answer = desktop_event(args[0],fields)
+                if answer.len() == 0 { return 6u8 }
+                let .Ok(_) = try std.sys.Stdio.write_out(answer) else { return 7u8 }
+                0u8
+            }
+        }
+    }
+}
+
+test "desktop protects concurrent edits and escapes generated titles" {
+    assert desktop_event("save",["old","changed","mine"]) == "conflict"
+    assert desktop_event("design",["My \"screen\""]).contains("My \\\"screen\\\"")
+    assert desktop_event("verify",["my app","none"]).contains("--structure")
+    assert !desktop_event("verify",["my app","rules"]).contains("--structure")
+}
