@@ -507,6 +507,8 @@ def designer():
     taps=0
     def play():
         nonlocal testing,taps
+        if not testing:
+            rename()
         if code.winfo_manager():
             toggle()
         testing=not testing
@@ -533,8 +535,11 @@ def designer():
         items=state['items']
         idx=state['selected']
         current=items[idx] if items else None
+        caption.configure(state='normal')
         caption.delete(0,'end')
         caption.insert(0,current['caption'] if current else '')
+        if testing:
+            caption.configure(state='readonly',readonlybackground=paper)
         kind.configure(text=(icons[ui['controls'].index(current['kind'])]+'   '+current['kind']) if current else 'Choose a component')
         size.configure(text=str(current['size']) if current else '–')
         colors.delete('ring')
@@ -752,6 +757,7 @@ def designer():
         rename()
         fn()
     dialog.preview = preview
+    dialog.caption = caption
     dialog.play = play
     dialog.touch = touch
     dialog.checked = checked
@@ -1444,8 +1450,15 @@ if '--smoke' in sys.argv:
         if os.environ.get('STUDIO_CAPTURE'):
             dialog.update()
             subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-design.png')],check=True)
+        dialog.caption.delete(0,'end')
+        dialog.caption.insert(0,'Reset checklist')
         dialog.play()
+        assert dialog.get_items()[-1]['caption']=='Reset checklist'
+        assert str(dialog.caption.cget('state'))=='readonly'
+        dialog.caption.insert('end',' accidental edit')
         dialog.touch(2)
+        assert dialog.caption.get()=='Reset checklist'
+        source=generate(dialog.get_items())
         assert dialog.checked=={2}
         if os.environ.get('STUDIO_CAPTURE'):
             dialog.update()
@@ -1463,6 +1476,7 @@ if '--smoke' in sys.argv:
         dialog.touch(7)
         assert not dialog.checked
         dialog.play()
+        assert str(dialog.caption.cget('state'))=='normal'
         dialog.toggle_code()
         dialog.toggle_code()
         dialog.destroy()
