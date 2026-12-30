@@ -429,8 +429,7 @@ def designer():
                      ('Undo',lambda: history(undo,redo)),('Sample',lambda: change(dict(items=ui['form'],selected=0))),
                      ('Blank',lambda: change(dict(items=[],selected=0)))]:
         button(top,title,lambda f=fn: command(f),title=='Use screen').pack(side='right',padx=3)
-    for child in dialog.winfo_children():
-        child.bind('<Button-1>',rename,add='+')
+    size.bind('<ButtonPress-1>',rename)
     dialog.bind('<Escape>',lambda _: dialog.destroy())
     dialog.wait_visibility()
     dialog.grab_set()
@@ -537,8 +536,11 @@ def devices():
         status_line.configure(text='Looking for emulators…')
         request()
     def start():
+        nonlocal data
         if choices.curselection():
             stop()
+            data = None
+            screen.configure(image='',text='Connecting…')
             request(choices.get(choices.curselection()[0]))
     def save_png():
         if data:
@@ -573,6 +575,33 @@ def prompt():
     dialog.bind('<Escape>',lambda _: dialog.destroy())
 
 
+def create_project(folder, name):
+    if not re.fullmatch('[a-z][a-z0-9]{0,39}',name):
+        raise ValueError('Use up to 40 lowercase letters and digits, starting with a letter.')
+    destination = folder/name
+    destination.mkdir()
+    src = destination/'src'
+    src.mkdir()
+    (destination/'plasma.name').write_bytes((name+'\n').encode())
+    (destination/'plasma.json').write_bytes(b'{}\n')
+    (src/'package.blood').write_bytes(
+        b'Package { name: "app", deps: [Dep { name: "native", source: .Path { path: "../.blood-native/native" } }] }\n')
+    file = src/'main.blood'
+    file.write_bytes(generate(ui['form']).encode())
+    return file
+
+
+def stage_project(folder, target, runtime):
+    if not runtime or not (Path(runtime)/'blood/native/package.blood').is_file():
+        raise ValueError('Set BLOOD_NATIVE to your Blood Native checkout to check a Plasma starter.')
+    for source, dest in [(folder/'src',target/'src'),(Path(runtime)/'blood/native',target/'.blood-native/native')]:
+        if source.is_symlink() or any(p.is_symlink() for p in source.rglob('*')):
+            raise ValueError('Use regular source files in Plasma starters.')
+        shutil.copytree(source,dest)
+    (target/'workspace.blood').write_bytes(
+        b'Workspace { members: ["src", ".blood-native/native"], toolchain: "0.0.28" }\n')
+
+
 def run(event):
     global running
     if running:
@@ -591,10 +620,18 @@ def run(event):
     if not messagebox.askyesno('Run project code?', str(project)+'\n'+str(cmd)):
         return
     out = tempfile.TemporaryFile()
+    temp = None
+    cwd = project
     try:
-        running = subprocess.Popen(cmd, cwd=project, stdin=subprocess.DEVNULL, stdout=out,
+        if plan['tool']=='blood' and not (project/'workspace.blood').exists():
+            temp = tempfile.TemporaryDirectory()
+            cwd = Path(temp.name)
+            stage_project(project,cwd,os.getenv('BLOOD_NATIVE'))
+        running = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                                    stderr=subprocess.STDOUT, creationflags=flags)
-    except OSError:
+    except (OSError,ValueError):
+        if temp:
+            temp.cleanup()
         out.close()
         raise
     report(event.capitalize()+' running…', ' '.join(cmd))
@@ -608,6 +645,8 @@ def run(event):
         out.close()
         code = running.returncode
         running = None
+        if temp:
+            temp.cleanup()
         report(event.capitalize()+' exited '+str(code), result, accent if code else ui['palette'][1])
     finish()
 
@@ -726,6 +765,13 @@ def action(event, chosen=None):
     try:
         if event == 'commands' or event in navigation:
             navigator(event)
+        elif event=='new':
+            folder = filedialog.askdirectory(title='Choose a parent folder')
+            name = simpledialog.askstring('New Plasma project','Project name') if folder else None
+            if name and leave():
+                file = create_project(Path(folder),name)
+                load(file.read_bytes().decode(),file)
+                report('Created '+name,'Choose Design to customize the screen.')
         elif event=='open':
             name = chosen or filedialog.askopenfilename(filetypes=[('Blood','*.blood')])
             if name and leave():
@@ -780,13 +826,22 @@ files.bind('<<ListboxSelect>>', pick)
 editor.bind('<<Modified>>', changed)
 editor.bind('<KeyRelease>', position)
 editor.bind('<ButtonRelease-1>', position)
-for key, event in [('d','devices'), ('k','prompt'), ('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
+for key, event in [('n','new'), ('d','devices'), ('k','prompt'), ('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
     root.bind('<Control-'+key+'>', lambda _, name=event: action(name))
+    editor.bind('<Control-'+key+'>', lambda _, name=event: action(name))
 root.protocol('WM_DELETE_WINDOW', close)
 load(ui['screen'])
 if '--smoke' in sys.argv:
     root.update()
     with tempfile.TemporaryDirectory() as tmp:
+        starter = create_project(Path(tmp),'firstapp')
+        assert restore(starter.read_text(encoding='utf8'))==ui['form']
+        try:
+            create_project(Path(tmp),'firstapp')
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError('Duplicate project overwritten')
         src = Path(tmp)/'src'
         src.mkdir()
         (src/'package.blood').write_bytes(b'Package { name: "app" }')
@@ -805,16 +860,27 @@ if '--smoke' in sys.argv:
             subprocess.run(['import', '-window', str(root.winfo_id()), os.environ['STUDIO_CAPTURE']], check=True)
         assert emulator_ids('List of devices attached\nemulator-5554\tdevice\nusb123 device\nemulator-5556 offline\n')==['emulator-5554']
         dialog=designer()
+        dialog.edit_layer('add',0)
+        dialog.edit_layer('caption',text='Cabin bag')
         dialog.edit_layer('add',7)
+        dialog.edit_layer('caption',text='Before you fly')
         dialog.edit_layer('add',4)
         dialog.edit_layer('caption',text='Boarding pass')
         dialog.edit_layer('duplicate')
+        dialog.edit_layer('caption',text='Passport')
+        dialog.edit_layer('move',index=2)
         dialog.edit_layer('add',5)
+        dialog.edit_layer('caption',text='Packed')
         dialog.edit_layer('add',6)
+        dialog.edit_layer('caption',text='Reset list')
         dialog.update_idletasks()
         source = generate(dialog.get_items())
         assert 'Boarding pass' in source and 'done2: bool' in source
         assert restore(source)==dialog.get_items()
+        starter.write_bytes(source.encode())
+        load(starter.read_bytes().decode(),starter)
+        assert restore(text())==dialog.get_items()
+        load(file.read_bytes().decode(),file)
         assert restore('// custom edit\n'+source)==[]
         if os.environ.get('STUDIO_CAPTURE'):
             dialog.update()

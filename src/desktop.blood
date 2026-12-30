@@ -35,7 +35,7 @@ fn desktop() -> Desktop {
         title:"Blood Native Studio", width:1260, height:800,
         background:"#101114", panel:"#191a1f", foreground:"#f5f5f8", accent:"#ff5369",
         muted:"#a3a7b8", focus:"#32212b", border:"#303139",
-        sidebar:[["Commands","commands","Ctrl+Shift+P"],["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"],["Devices","devices","Ctrl+D"],["Ask AI","prompt","Ctrl+K"]],
+        sidebar:[["New project","new","Ctrl+N"],["Commands","commands","Ctrl+Shift+P"],["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"],["Devices","devices","Ctrl+D"],["Ask AI","prompt","Ctrl+K"]],
         actions:[["Save","save"],["Design","design"],["Check","check"],["Test","test"],["Verify","verify"]],
         form:starter(), palette:["#ff5369","#73d9b7","#91b8ff","#f5f5f8","#abb1c1"],
         controls:control_names(),
