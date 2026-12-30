@@ -1,3 +1,8 @@
+import math
+import queue
+import re
+import shutil
+import threading
 import bisect
 import json
 import os
@@ -234,46 +239,338 @@ def save(file):
     status.configure(text='Saved '+file.name, fg=fg)
 
 
+marker = '// Studio layout '
+
+
+def generate(items):
+    meta = json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(',', ':')).replace('/', r'\/')
+    return core('generate', meta) + marker + meta + '\n'
+
+
+def restore(value):
+    if value == ui['screen']:
+        return ui['form']
+    line = value.rstrip('\n').rsplit('\n', 1)[-1]
+    if line.startswith(marker):
+        try:
+            items = json.loads(line[len(marker):])
+            if generate(items) == value:
+                return items
+        except (ValueError, subprocess.SubprocessError, RecursionError):
+            pass
+    return []
+
+
 def designer():
-    dialog = tk.Toplevel(root, bg=panel)
-    dialog.title('Design a starter screen')
+    original = text()
+    state = dict(items=restore(original), selected=0)
+    undo, redo = [], []
+    dialog = tk.Toplevel(root, bg=bg)
+    dialog.title('Screen designer')
+    dialog.geometry(f'{min(1060,root.winfo_screenwidth()-40)}x{min(680,root.winfo_screenheight()-90)}')
     dialog.transient(root)
-    dialog.grab_set()
-    fields = tk.Frame(dialog, bg=panel)
-    fields.pack(side='left', padx=24, pady=22)
-    label(fields, 'Screen controls', fg, 15, True).pack(anchor='w', pady=(0, 8))
-    sample = tk.Frame(dialog, bg=bg, width=310, height=400)
-    sample.pack(side='right', padx=24)
-    sample.pack_propagate(False)
-    values = []
-    for control in ui['form']:
-        value = tk.StringVar(value=control['caption'])
-        values.append(value)
-        label(fields, control['kind'], muted, 9).pack(anchor='w', pady=(6, 2))
-        tk.Entry(fields, textvariable=value, bg=bg, fg=fg, insertbackground=accent, width=30,
-                 relief='flat').pack(ipady=5)
-        preview = label(sample, '', fg, min(control['size'], 22) - 4, control['kind']=='Title')
-        preview.configure(textvariable=value)
-        if control['kind']=='Button':
-            preview.configure(bg=accent, fg=bg, anchor='center', pady=8)
-        if control['kind']=='Switch':
-            label(sample, '● ON', ui['palette'][1], 9).pack(anchor='e', padx=20, pady=(12,0))
-        preview.pack(fill='x', padx=20, pady=(18,0))
-    tint = tk.IntVar(value=0)
-    colors = tk.Frame(fields, bg=panel)
-    colors.pack(fill='x', pady=12)
+    top = tk.Frame(dialog, bg=panel)
+    top.pack(fill='x', pady=(0, 1))
+    label(top, 'Screen designer', fg, 13, True).pack(side='left', padx=16, pady=14)
+    left = tk.Frame(dialog, bg=panel)
+    left.pack(side='left', fill='y')
+    right = tk.Frame(dialog, bg=panel)
+    right.pack(side='right', fill='y')
+    label(left, 'ADD CONTROL', muted, 9, True).pack(anchor='w', padx=14, pady=12)
+    grid = tk.Frame(left, bg=panel)
+    grid.pack(fill='x', padx=10)
+    for i, name in enumerate(ui['controls']):
+        button(grid, name, lambda k=i: edit('add', k)).grid(row=i//2, column=i%2, sticky='ew')
+    label(left, 'LAYERS   /   DRAG TO REORDER', muted, 9, True).pack(anchor='w', padx=14, pady=12)
+    layers = tk.Listbox(left, bg=panel, fg=fg, bd=0, highlightthickness=0, width=25,
+                        selectbackground=focus, selectforeground=accent, exportselection=False)
+    layers.pack(fill='both', expand=True, padx=10, pady=(0,12))
+    label(right, 'INSPECTOR', muted, 9, True).pack(anchor='w', padx=14, pady=12)
+    kind = label(right, '', fg, 15, True)
+    kind.pack(anchor='w', padx=14)
+    caption = tk.Entry(right, bg=bg, fg=fg, insertbackground=accent, width=23, relief='flat')
+    caption.pack(fill='x', padx=14, pady=14, ipady=7)
+    size = tk.Spinbox(right, from_=12, to=40, width=6, state='readonly', readonlybackground=bg,
+                      fg=fg, command=lambda: edit('style', size=int(size.get())))
+    size.pack(anchor='w', padx=14)
+    colors = tk.Frame(right, bg=panel)
+    colors.pack(anchor='w', padx=12, pady=14)
     for i, color in enumerate(ui['palette']):
-        tk.Button(colors, bg=color, width=4, relief='flat',
-                  command=lambda k=i: (tint.set(k),preview.configure(bg=ui['palette'][k]))).pack(side='left', padx=4)
+        tk.Button(colors, bg=color, width=2, relief='flat',
+                  command=lambda k=i: edit('style', tint=k)).pack(side='left', padx=2)
+    for title, op, i in [('Move up','arrange',0),('Move down','arrange',1),
+                         ('Duplicate','duplicate',0),('Remove','arrange',2)]:
+        button(right, title, lambda a=op,b=i: edit(a,b)).pack(fill='x', padx=10, pady=2)
+    note = label(dialog, '', muted, 9)
+    note.pack(side='bottom', pady=12)
+    canvas = tk.Canvas(dialog, bg=bg, highlightthickness=0, width=300)
+    rail = tk.Scrollbar(dialog, command=canvas.yview)
+    rail.pack(side='right', fill='y')
+    canvas.configure(yscrollcommand=rail.set)
+    canvas.pack(fill='both', expand=True, padx=12, pady=10)
+    code = tk.Text(dialog, bg=bg, fg=fg, font=(mono,10), width=35, wrap='none')
+    def draw():
+        layers.delete(0,'end')
+        canvas.delete('all')
+        items = state['items']
+        idx = state['selected']
+        current = items[idx] if items else None
+        caption.delete(0,'end')
+        caption.insert(0,current['caption'] if current else '')
+        kind.configure(text=current['kind'] if current else 'Add a control')
+        size.configure(state='normal')
+        size.delete(0,'end')
+        size.insert(0,str(current['size'] if current else 16))
+        size.configure(state='readonly')
+        y = 20
+        width = min(380,max(200,canvas.winfo_width()-24))
+        x = (canvas.winfo_width()-width)/2
+        nested = False
+        count = sum(it['kind']=='Task' for it in items)
+        for i,it in enumerate(items):
+            k = it['kind']
+            title = it['caption']
+            layers.insert('end', '  '+k+'   '+title[:14])
+            if k=='Section':
+                nested = True
+                y += 10
+            indent = 16 if nested and k!='Section' else 0
+            tint = ui['palette'][it['tint']]
+            solid = k in ('Button','Reset')
+            title = {'Switch':'◉  ', 'Task':'○  '}.get(k,'')+title
+            if k=='Progress':
+                title += f'   0 / {count}'
+            tag = 'item'+str(i)
+            start = x+indent
+            content = canvas.create_text(start+14,y+12,text=title,anchor='nw',width=width-indent-28,
+                                         font=(sans,round(it['size']*.72),'bold' if k!='Text' else 'normal'),
+                                         fill=bg if solid else tint,tags=tag)
+            bottom = canvas.bbox(content)[3]+12
+            rect = canvas.create_rectangle(start,y,x+width,bottom,fill=tint if solid else panel,
+                                           outline=accent if i==idx else border,width=2,tags=tag)
+            canvas.tag_lower(rect,content)
+            canvas.tag_bind(tag,'<Button-1>',lambda e,j=i: edit('select',j))
+            y = bottom + 10
+        canvas.configure(scrollregion=(0,0,canvas.winfo_width(),y))
+        if items:
+            layers.selection_set(idx)
+            layers.see(idx)
+        note.configure(text='Design preview   /   '+str(len(items))+' layers' if items else 'Choose a control or load Sample')
+        if code.winfo_manager():
+            code.configure(state='normal')
+            code.delete('1.0','end')
+            if items:
+                code.insert('1.0',generate(items))
+            code.configure(state='disabled')
+    def change(next_state, record=True):
+        nonlocal state
+        if record and state != next_state:
+            undo.append(state)
+            del undo[:-80]
+            redo.clear()
+        state = next_state
+        draw()
+    def edit(op,index=0,**params):
+        if op!='add' and not state['items']:
+            return
+        if op!='caption':
+            rename()
+        item = state['items'][state['selected']] if state['items'] else {}
+        data = dict(action=op,state=state,index=index,size=item.get('size',16),tint=item.get('tint',0),text='')
+        data.update(params)
+        change(json.loads(core('edit',json.dumps(data))),op!='select')
+    def rename(_=None):
+        if state['items'] and caption.get()!=state['items'][state['selected']]['caption']:
+            edit('caption',text=caption.get())
+    caption.bind('<Return>',rename)
+    caption.bind('<FocusOut>',rename)
+    def drop(event):
+        if state['items'] and 0<=event.y<layers.winfo_height() and 0<=event.x<layers.winfo_width():
+            edit('move',layers.nearest(event.y))
+        return 'break'
+    def select(event):
+        if state['items']:
+            edit('select',layers.nearest(event.y))
+        return 'break'
+    layers.bind('<Button-1>',select)
+    layers.bind('<ButtonRelease-1>',drop)
+    def history(src,dst):
+        if src:
+            dst.append(state)
+            change(src.pop(),False)
+    def toggle():
+        if code.winfo_manager():
+            code.pack_forget()
+            canvas.pack(fill='both',expand=True,padx=12,pady=10)
+            rail.configure(command=canvas.yview)
+        else:
+            canvas.pack_forget()
+            code.pack(fill='both',expand=True)
+            rail.configure(command=code.yview)
+            code.configure(yscrollcommand=rail.set)
+        draw()
     def apply():
-        result = core('design', *(v.get() for v in values), str(tint.get()))
-        if leave():
-            dialog.destroy()
-            load(result)
-            report('New screen', 'Save this starter as src/main.blood in a Plasma project.')
-    button(fields, 'Create new file', apply, True).pack(fill='x')
-    dialog.bind('<Escape>', lambda _: dialog.destroy())
+        rename()
+        if not state['items'] or text()!=original:
+            note.configure(text='Add a control or reopen the designer if the editor changed.')
+            return
+        result = generate(state['items'])
+        if not messagebox.askyesno('Use screen?', 'Replace the editor contents? Review before saving.',parent=dialog):
+            return
+        dialog.destroy()
+        editor.edit_separator()
+        editor.replace('1.0','end-1c',result)
+        editor.edit_separator()
+        report('Screen ready','Review the generated Blood code. Ctrl+Z undoes this change.')
+    def command(fn):
+        rename()
+        fn()
+    for title,fn in [('Use screen',apply),('Blood code',toggle),('Redo',lambda: history(redo,undo)),
+                     ('Undo',lambda: history(undo,redo)),('Sample',lambda: change(dict(items=ui['form'],selected=0))),
+                     ('Blank',lambda: change(dict(items=[],selected=0)))]:
+        button(top,title,lambda f=fn: command(f),title=='Use screen').pack(side='right',padx=3)
+    for child in dialog.winfo_children():
+        child.bind('<Button-1>',rename,add='+')
+    dialog.bind('<Escape>',lambda _: dialog.destroy())
+    dialog.wait_visibility()
+    dialog.grab_set()
+    canvas.bind('<Configure>',lambda _: draw() if caption.focus_get()!=caption else None)
+    draw()
+    dialog.edit_layer = edit
+    dialog.get_items = lambda: state['items']
     return dialog
+
+
+def emulator_ids(data):
+    return [m.group(1) for m in re.finditer(r'^(emulator-[0-9]+)\s+device\s*$',data,re.M)]
+
+
+def devices():
+    adb = shutil.which('adb')
+    if not adb:
+        for env in ('ANDROID_HOME','ANDROID_SDK_ROOT'):
+            if os.getenv(env):
+                adb = shutil.which('adb',path=str(Path(os.environ[env])/'platform-tools'))
+                if adb:
+                    break
+    if not adb:
+        raise ValueError('Install Android platform-tools and set ANDROID_HOME or put adb on PATH.')
+    dialog = tk.Toplevel(root,bg=bg)
+    dialog.title('Android emulators')
+    dialog.geometry('460x640')
+    label(dialog,'Android emulators',fg,14,True).pack(anchor='w',padx=16,pady=12)
+    status_line = label(dialog,'Start an emulator, select it and choose Preview.')
+    status_line.pack(anchor='w',padx=16)
+    choices = tk.Listbox(dialog,height=3,exportselection=False,bg=panel,fg=fg,selectbackground=focus,
+                         selectforeground=accent,highlightthickness=0,bd=0)
+    choices.pack(fill='x',padx=16,pady=10)
+    bar = tk.Frame(dialog,bg=panel)
+    bar.pack(fill='x')
+    screen = label(dialog,'Preview shows the entire emulator screen.')
+    screen.configure(anchor='center')
+    screen.pack(fill='both',expand=True,pady=10)
+    jobs = queue.Queue()
+    version = 0
+    data = None
+    def stop():
+        nonlocal version
+        version += 1
+        status_line.configure(text='Paused')
+    def request(serial=None):
+        token = version
+        def work():
+            try:
+                def run(*args):
+                    return subprocess.check_output([adb,*args],timeout=8,creationflags=flags,
+                                                   stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL)
+                if serial is None:
+                    value = emulator_ids(run('devices').decode())
+                else:
+                    if run('-s',serial,'shell','getprop','ro.kernel.qemu').strip()!=b'1':
+                        raise ValueError('Choose a running emulator.')
+                    value = run(*json.loads(core('capture',serial))['args'])
+                    if len(value)>24000000 or not value.startswith(b'\x89PNG\r\n\x1a\n'):
+                        raise ValueError('Invalid capture.')
+                jobs.put((token,value,None))
+            except (OSError,ValueError,subprocess.SubprocessError) as error:
+                jobs.put((token,None,str(error)))
+        threading.Thread(target=work,daemon=True).start()
+        def poll():
+            nonlocal data
+            if token!=version:
+                return
+            while True:
+                try:
+                    generation,value,error = jobs.get_nowait()
+                except queue.Empty:
+                    dialog.after(60,poll)
+                    return
+                if generation==token:
+                    break
+            if error:
+                status_line.configure(text='Disconnected. Refresh and select an emulator.')
+            elif serial is None:
+                choices.delete(0,'end')
+                for name in value:
+                    choices.insert('end',name)
+                status_line.configure(text='Choose a device to preview.' if value else 'No running emulators. Boot one and refresh.')
+            else:
+                try:
+                    frame = tk.PhotoImage(data=value,format='png')
+                    factor = max(1,math.ceil(max(frame.width()/max(1,screen.winfo_width()),
+                                                 frame.height()/max(1,screen.winfo_height()))))
+                    screen.frame = frame.subsample(factor)
+                    screen.configure(image=screen.frame,text='')
+                except tk.TclError:
+                    status_line.configure(text='Could not display the screenshot.')
+                    return
+                data = value
+                status_line.configure(text=f'{serial}   /   {frame.width()} × {frame.height()}')
+                dialog.after(500,lambda: request(serial) if token==version else None)
+        dialog.after(60,poll)
+    def refresh():
+        nonlocal data
+        stop()
+        data = None
+        choices.delete(0,'end')
+        screen.configure(image='',text='Preview shows the entire emulator screen.')
+        status_line.configure(text='Looking for emulators…')
+        request()
+    def start():
+        if choices.curselection():
+            stop()
+            request(choices.get(choices.curselection()[0]))
+    def save_png():
+        if data:
+            image = data
+            name = filedialog.asksaveasfilename(parent=dialog,defaultextension='.png',initialfile='screen.png')
+            if name:
+                try:
+                    Path(name).write_bytes(image)
+                except OSError as error:
+                    messagebox.showerror('Save failed',str(error),parent=dialog)
+    for title,callback in [('Refresh',refresh),('Preview',start),('Pause',stop),('Save PNG',save_png)]:
+        button(bar,title,callback,title=='Preview').pack(side='left')
+    dialog.bind('<Escape>',lambda _: dialog.destroy())
+    refresh()
+
+
+def prompt():
+    dialog = tk.Toplevel(root,bg=panel)
+    dialog.title('Ask AI')
+    label(dialog,'Review before copying. Remove any private information.',fg).pack(padx=16,pady=12)
+    content = tk.Text(dialog,bg=bg,fg=fg,insertbackground=fg,width=78,height=22,wrap='word')
+    content.pack(fill='both',expand=True,padx=16)
+    source = editor.get('sel.first','sel.last') if editor.tag_ranges('sel') else text()
+    content.insert('1.0','Help me diagnose this Blood Native app. Suggest a small fix and a regression test.\n\n'
+                   +source[:16000]+'\n\nLatest Studio output (may be from an earlier run)\n'+log.get('1.0','end-1c')[:8000])
+    def copy():
+        root.clipboard_clear()
+        root.clipboard_append(content.get('1.0','end-1c'))
+        dialog.destroy()
+        status.configure(text='Copied for your coding agent. Nothing was sent.')
+    button(dialog,'Copy request',copy,True).pack(pady=12)
+    dialog.bind('<Escape>',lambda _: dialog.destroy())
 
 
 def run(event):
@@ -439,6 +736,10 @@ def action(event, chosen=None):
             name = path if event=='save' and path else filedialog.asksaveasfilename(defaultextension='.blood')
             if name:
                 save(Path(name))
+        elif event=='devices':
+            devices()
+        elif event=='prompt':
+            prompt()
         elif event=='design':
             designer()
         elif event=='find':
@@ -479,7 +780,7 @@ files.bind('<<ListboxSelect>>', pick)
 editor.bind('<<Modified>>', changed)
 editor.bind('<KeyRelease>', position)
 editor.bind('<ButtonRelease-1>', position)
-for key, event in [('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
+for key, event in [('d','devices'), ('k','prompt'), ('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
     root.bind('<Control-'+key+'>', lambda _, name=event: action(name))
 root.protocol('WM_DELETE_WINDOW', close)
 load(ui['screen'])
@@ -502,8 +803,22 @@ if '--smoke' in sys.argv:
         if os.environ.get('STUDIO_CAPTURE'):
             root.update()
             subprocess.run(['import', '-window', str(root.winfo_id()), os.environ['STUDIO_CAPTURE']], check=True)
+        assert emulator_ids('List of devices attached\nemulator-5554\tdevice\nusb123 device\nemulator-5556 offline\n')==['emulator-5554']
         dialog=designer()
+        dialog.edit_layer('add',7)
+        dialog.edit_layer('add',4)
+        dialog.edit_layer('caption',text='Boarding pass')
+        dialog.edit_layer('duplicate')
+        dialog.edit_layer('add',5)
+        dialog.edit_layer('add',6)
         dialog.update_idletasks()
+        source = generate(dialog.get_items())
+        assert 'Boarding pass' in source and 'done2: bool' in source
+        assert restore(source)==dialog.get_items()
+        assert restore('// custom edit\n'+source)==[]
+        if os.environ.get('STUDIO_CAPTURE'):
+            dialog.update()
+            subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-design.png')],check=True)
         dialog.destroy()
         file.write_bytes(b'external edit')
         try:
