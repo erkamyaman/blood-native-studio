@@ -5,6 +5,28 @@ struct AssistantTests {
   static func main() throws {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
+    func design(_ current: String, _ actions: [String]) -> String {
+      RunLoop.main.perform(inModes: [.modalPanel]) {
+        let window = NSApp.modalWindow!
+        func buttons(_ v: NSView) -> [NSButton] {
+          if v.isHidden { return [] }
+          if let b = v as? NSButton { return [b] }
+          return v.subviews.flatMap { buttons($0) }
+        }
+        for title in actions + ["Use screen…"] {
+          let button = buttons(window.contentView!).first { $0.title == title }!
+          precondition(button.isEnabled)
+          button.performClick(nil)
+        }
+      }
+      return Designer().compose(current: current)!
+    }
+    let built = design("", ["Task", "Duplicate", "Progress", "Up", "Up", "Reset", "Undo", "Redo"])
+    precondition(built.contains("done1: bool") && built.contains("done2: bool"))
+    precondition(built.contains("Progress 2 / 2") && built.contains(".Reset =>"))
+    precondition(design(built, []) == built)
+    let changed = design(built + "\n// manual edit", ["Title"])
+    precondition(!changed.contains("done1: bool"))
     let studio = Studio()
     let fm = FileManager.default
     let bin = Bundle.main.resourceURL!

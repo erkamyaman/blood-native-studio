@@ -19,11 +19,24 @@ fn plan(action: str, target: str, path: str, device: str) -> Option<Plan> {
         }
         return .Some(Plan { tool: "plasma", args: ["run", "android", path.clone(), device.clone()] })
     }
+    if action == "run" || action == "snapshot" {
+        if device.len() != 36 { return .None }
+        for i in 0..device.len() {
+            let b = device.byte(i)
+            if i == 8 || i == 13 || i == 18 || i == 23 {
+                if b != 45u8 { return .None }
+            } else if !(b >= 48u8 && b <= 57u8 || b >= 65u8 && b <= 70u8 || b >= 97u8 && b <= 102u8) {
+                return .None
+            }
+        }
+        if action == "snapshot" {
+            return .Some(Plan { tool: "xcrun", args: ["simctl", "io", device.clone(), "screenshot", "--type=jpeg", "-"] })
+        }
+        return .Some(Plan { tool: "plasma", args: ["run", "ios", path.clone(), device.clone()] })
+    }
     match action {
-        "snapshot" => .Some(Plan { tool: "xcrun", args: ["simctl", "io", "booted", "screenshot", "--type=jpeg", "-"] })
         "doctor" => .Some(Plan { tool: "plasma", args: ["doctor", target.clone()] })
         "create" => .Some(Plan { tool: "plasma", args: ["create", path.clone()] })
-        "run" => .Some(Plan { tool: "plasma", args: ["run", target.clone(), path.clone()] })
         "build" => {
             let platform = if target == "ios" { "ios-sim" } else { "android" }
             .Some(Plan { tool: "plasma", args: ["build", platform, path.clone()] })
@@ -40,7 +53,7 @@ test "simulator builds and runs use different targets" {
     let b = plan("build", "ios", "/My App", "") ?? Plan { tool: "", args: [] }
     assert b.args[1] == "ios-sim"
     assert b.args[2] == "/My App"
-    let r = plan("run", "ios", "a", "") ?? Plan { tool: "", args: [] }
+    let r = plan("run", "ios", "a", "FA260C78-5288-4D06-9DAD-BA700EDA9B76") ?? Plan { tool: "", args: [] }
     assert r.args[1] == "ios"
 }
 test "reject unsupported actions and platforms" {
@@ -88,9 +101,15 @@ test "no implicit Android device and no physical phone" {
     assert plan("snapshot", "android", "/a", "ABC123") is .None
 }
 
-test "iOS snapshots use a booted simulator" {
-    let snap = plan("snapshot", "ios", "/a", "") ?? Plan { tool: "", args: [] }
+test "iOS run and preview stay on the selected simulator" {
+    let device = "FA260C78-5288-4D06-9DAD-BA700EDA9B76"
+    let snap = plan("snapshot", "ios", "/My App", device) ?? Plan { tool: "", args: [] }
+    let run = plan("run", "ios", "/My App", device) ?? Plan { tool: "", args: [] }
     assert snap.tool == "xcrun"
-    assert snap.args[2] == "booted"
+    assert snap.args[2] == device
     assert snap.args[3] == "screenshot"
+    assert run.args[3] == snap.args[2]
+    assert plan("snapshot", "ios", "/My App", "booted") is .None
+    assert plan("run", "ios", "/My App", "") is .None
+    assert plan("run", "ios", "/My App", "FA260C78-5288-4D06-9DAD-BA700EDA9B7Z") is .None
 }

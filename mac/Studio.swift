@@ -89,12 +89,13 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   var previewPaused = false
   var collapsed = false
   lazy var pausePreview = button("", "pause.fill", "pause")
-  let androidSerial = NSPopUpButton()
-  lazy var devices = row([androidSerial, button("", "arrow.clockwise", "devices")], 0)
+  let devicePicker = NSPopUpButton()
+  lazy var refreshButton = button("", "arrow.clockwise", "devices")
   var platform: String { target.indexOfSelectedItem == 0 ? "ios" : "android" }
-  var serial: String? {
-    platform == "android" ? androidSerial.selectedItem?.representedObject as? String : nil
-  }
+  var selections = [String: String]()
+  var deviceRefresh = UUID()
+  var resolving: UUID?
+  var serial: String? { selections[platform] }
   lazy var closePreview = button("", "xmark", "hide")
   let canvas = Canvas(), sidebar = NSView(), files = NSStackView()
   let edit = NSTextView.scrollableTextView(), console = NSTextView.scrollableTextView()
@@ -157,11 +158,15 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     target.addItems(withTitles: chrome.targets)
     target.target = self
     target.action = #selector(changeTarget)
-    androidSerial.addItem(withTitle: "Auto select")
-    androidSerial.target = self
-    androidSerial.action = #selector(changeTarget)
-    devices.isHidden = true
-    devices.views.last?.toolTip = "Refresh Android emulators"
+    devicePicker.addItem(withTitle: "Auto select")
+    devicePicker.target = self
+    devicePicker.action = #selector(changeTarget)
+    devicePicker.setAccessibilityLabel("Run destination")
+    devicePicker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    devicePicker.font = .systemFont(ofSize: 12)
+    devicePicker.cell?.lineBreakMode = .byTruncatingTail
+    refreshButton.toolTip = "Refresh devices"
+    refreshDevices()
     pausePreview.toolTip = "Pause preview"
     closePreview.toolTip = "Close preview"
     guard let controls: [[String]] = try? Blood.commands.decode([] as [String]) else {
@@ -251,14 +256,14 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       }
       let views: [String: NSView] = [
         "window": canvas, "toolbar": top, "sidebar": sidebar, "heading": heading,
-        "title": title, "files": scroll, "taps": picture.inputToggle, "devices": devices,
+        "title": title, "files": scroll, "taps": picture.inputToggle, "devices": devicePicker, "refresh": refreshButton,
         "tab": tab, "editor": edit, "stage": preview, "platform": previewTitle,
         "pause": pausePreview, "close": closePreview, "bezel": shell, "screen": picture,
         "strip": strip, "output": console, "footer": bottom, "shortcuts": shortcuts, "welcome": welcome
       ]
       let input = Window(width: canvas.bounds.width, height: canvas.bounds.height,
                          aspect: picture.image.map { $0.size.width / max(1, $0.size.height) } ?? 0.46,
-                         android: !devices.isHidden, preview: !preview.isHidden, collapsed: collapsed)
+                         android: platform == "android", preview: !preview.isHidden, collapsed: collapsed)
       guard let frames: [Frame] = try? Blood.layout.decode(input) else { return }
       for frame in frames {
         guard let child = views[frame.id], let parent = views[frame.parent] else { continue }
@@ -303,7 +308,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     }
   }
   func canLeave() -> Bool {
-    if running != nil {
+    if running != nil || resolving != nil {
       NSSound.beep()
       return false
     }
@@ -498,7 +503,13 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     case "devices": refreshDevices()
     case "assistant": showAssistant()
     case "design": showDesigner()
-    case "stop": if let task = running, task.isRunning { task.interrupt() }
+    case "stop":
+      if resolving != nil {
+        resolving = nil
+        target.isEnabled = true
+        devicePicker.isEnabled = true
+        status.stringValue = "Run cancelled. Device startup may continue."
+      } else if let task = running, task.isRunning { task.interrupt() }
     case "select": if canLeave() { show(urls[b.tag]) }
     case "new", "open": choose(action == "new")
     case "save": saveFile(b)
@@ -506,9 +517,9 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     }
   }
   func start(
-    _ action: String, _ parent: URL? = nil, _ name: String = "", launchAfterCheck: Bool = false
+    _ action: String, _ parent: URL? = nil, _ name: String = "", launchAfterCheck: Bool = false, resolved: String? = nil
   ) {
-    guard running == nil else {
+    guard running == nil, resolving == nil else {
       NSSound.beep()
       return
     }
@@ -517,8 +528,12 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       return
     }
     if parent == nil && !save() { return }
+    if action == "run" && resolved == nil {
+      resolveRun()
+      return
+    }
     do {
-      let (task, temp, command) = try Tasks().prepare(action, platform, dir, name, serial: serial)
+      let (task, temp, command) = try Tasks().prepare(action, platform, dir, name, serial: resolved ?? serial)
       let checkedFile = file
       let checkedText = saved
       let pipe = Pipe()
@@ -534,7 +549,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       }
       running = task
       target.isEnabled = false
-      androidSerial.isEnabled = false
+      devicePicker.isEnabled = false
       DispatchQueue.global().async {
         while true {
           let bytes = ["verify", "structure"].contains(action)
@@ -551,7 +566,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
         DispatchQueue.main.async {
           self.running = nil
           self.target.isEnabled = true
-          self.androidSerial.isEnabled = true
+          self.devicePicker.isEnabled = true
           let ok = task.terminationStatus == 0
           self.status.textColor = ok ? ink(chrome.colors[8]) : red
           self.status.stringValue =
@@ -652,48 +667,13 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
 }
 
 extension Studio {
-  @objc func changeTarget(_ sender: NSPopUpButton) {
-    devices.isHidden = platform != "android"
-    if sender === target && !devices.isHidden { refreshDevices() }
-    canvas.needsLayout = true
-    switch transition("target", previewPaused ? "paused" : "playing", preview.isHidden ? "hidden" : "visible") {
-    case "hide": hidePreview()
-    case "resume": showPreview()
-    default: break
-    }
-  }
-
-  func refreshDevices() {
-    DispatchQueue.global(qos: .utility).async { [weak self] in
-      let result = Result { try Tasks().androidDevices() }
-      DispatchQueue.main.async { [weak self] in
-        guard let self, self.platform == "android" else { return }
-        switch result {
-        case .success(let entries):
-          let old = self.serial
-          self.androidSerial.removeAllItems()
-          self.androidSerial.addItem(withTitle: "Auto select")
-          for name in entries {
-            self.androidSerial.addItem(withTitle: name)
-            self.androidSerial.lastItem?.representedObject = name
-          }
-          if let old {
-            if !entries.contains(old) {
-              self.androidSerial.addItem(withTitle: old)
-              self.androidSerial.lastItem?.representedObject = old
-            }
-            self.androidSerial.selectItem(withTitle: old)
-          }
-        case .failure(let error):
-          if self.running == nil { self.log.string = error.localizedDescription }
-        }
-      }
-    }
-  }
-
   func showPreview() {
     guard let root else {
       log.string = "Open a Plasma app to preview it."
+      return
+    }
+    if serial?.hasPrefix("avd:") == true {
+      log.string = "Click Run to start the selected Android emulator."
       return
     }
     preview.isHidden = false
@@ -719,7 +699,8 @@ extension Studio {
         self.picture.bind(serial: self.frames.androidSerial, pixelSize: self.frames.pixelSize)
         self.previewTitle.textColor = ink(chrome.colors[8])
         self.previewTitle.stringValue =
-          self.platform == "ios" ? "●  iOS Simulator" : "●  Android emulator"
+          self.serial == nil ? (self.platform == "ios" ? "●  iOS Simulator" : "●  Android emulator")
+          : self.devicePicker.titleOfSelectedItem ?? "Live preview"
         if self.capture != nil {
           count += 1
           let elapsed = ProcessInfo.processInfo.systemUptime - start

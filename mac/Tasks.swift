@@ -66,6 +66,10 @@ struct Tasks {
     var device = ""
     if let android, action == "run" || action == "snapshot" {
       device = try AndroidTools.selected(serial, from: android.devices())
+    } else if target == "ios", action == "run" || action == "snapshot" {
+      let sim = try Simulator.selected(serial, from: Simulator.list())
+      guard sim.booted else { throw Simulator.Failure("Click Run to start the selected simulator.") }
+      device = sim.id
     }
     let rules = root.appendingPathComponent("verify.json")
     let command =

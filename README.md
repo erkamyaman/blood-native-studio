@@ -8,7 +8,7 @@
 </h1>
 
 <p align="center"><b>Design a screen. Run it on iOS and Android. Turn a bug into a test.</b></p>
-<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="docs/studio.mp4">Watch the demo (39s)</a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
+<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="docs/studio.mp4">Build a packing list (53s)</a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
 <p align="center">
 <a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.28"></a>
 <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license"></a>
@@ -18,6 +18,8 @@
 Blood Native Studio is a desktop editor for building iOS and Android apps with [Plasma](https://github.com/erkamyaman/blood-native). Blood defines the workspace, generates screens and runs the MCP server.
 
 ## Download
+
+The video shows the macOS development build. The alpha downloads below predate the new designer and device picker. [Build from source](#try-it) to try them.
 
 [Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Linux-x86_64.AppImage)
 
@@ -49,7 +51,7 @@ blood pkg fetch
 open "dist/Blood Native Studio.app"
 ```
 
-1. Boot one iPhone simulator or an ARM64 Android emulator. Pick the target in Studio and run **Doctor**.
+1. Choose iOS or Android in the toolbar and run **Doctor**. In the sidebar, select an installed iPhone or iPad simulator or an ARM64 Android virtual device. **Run** can start a stopped device. Auto select requires one running device for that platform.
 2. Click **+**, pick a parent directory and enter a name like `firstapp`. Use lowercase letters and digits, starting with a letter. You can also open an existing Plasma starter with ⌘O.
 3. Click **Run** or press ⌘R. Studio builds and launches your app, then opens the live preview. Tap More in the simulator and watch the count change in Studio.
 4. Edit a label. Choose **Studio Tools → Verify and Run on Save**, then press ⌘S. A passing check triggers a rebuild and relaunch. In-memory state resets. Choose **Verify on Save** if you only want to run checks.
@@ -58,7 +60,7 @@ The preview repeatedly captures the selected simulator or emulator screen. It ca
 
 ### Android setup
 
-Install the Android SDK through Android Studio. Select Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Emulator, an ARM64 system image, NDK 27.3.13750724 and JDK 21. Use Device Manager to start an emulator. The sidebar refresh button lists online emulators and excludes physical phones. Select one explicitly if several are running.
+Install the Android SDK through Android Studio. Select Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Emulator, an ARM64 system image, NDK 27.3.13750724 and JDK 21. Create a virtual device in Device Manager. Refresh the sidebar to list installed virtual devices and running emulators. Physical phones are excluded from this list.
 
 Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android Studio app and Homebrew. For a custom installation, export `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` before running `./build.sh`. See [Plasma setup](https://github.com/erkamyaman/blood-native/tree/d40cfdca297fcbf9ca1675bc4c89c8c7d48e4b05/standalone).
 
@@ -66,11 +68,16 @@ Studio looks under `~/Library/Android/sdk` and checks for a JDK in the Android S
 
 ## Design a screen
 
-Open `src/main.blood` in a starter project and click **Design**. Add titles, text, switches and buttons. Select a control to change its label, color, size or position. The layout preview uses AppKit. Build the screen to check the real platform controls.
+Open `src/main.blood` in a Plasma starter on macOS and choose **Design**. Try the [walkthrough](docs/studio.mp4).
 
-![Studio visual designer with a palette and a selectable screen](docs/designer.png)
+1. Add a title and a **Task**. Give it a name, then duplicate it for each item in your packing list.
+2. Add **Progress** and move it up in the layer list. Choose **Reset** to add a button that clears every task. Use the inspector to change the label, size and color.
+3. Choose **Blood code** to inspect the source. **Use screen** asks before replacing the entire editor buffer. Review it before saving. You can undo the replacement before switching files.
+4. Run the app. Checking an item updates the count. The generated test exercises the checklist and reset behavior.
 
-**Use screen** asks before replacing the entire editor buffer. Review the generated Blood, undo with ⌘Z or save. It starts a fresh vertical screen each time. It does not import existing layouts. Switches have independent state. Buttons share a sample tap counter. Replace the sample actions with your own logic.
+![Studio editing a three-item packing list](docs/designer.png)
+
+The design canvas uses AppKit to approximate a vertical layout. Run the app to see native rendering. Studio can reopen an unchanged generated file using its final layout comment. If you edit the code manually, Design starts blank. **Sample** loads the original switch and shared counter example. Undo and redo in the designer apply to the current session.
 
 ## Find a bug before building
 

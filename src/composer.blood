@@ -20,20 +20,43 @@ fn compose(e: Edit) -> str {
     let s = e.state.clone()
     let i = s.selected
     let n = s.items.len()
-    if i >= n { return "" }
+    if e.action == "blank" { return std.json.encode(Composition { items:[], selected:0 }) }
+    if i >= n && !(n == 0 && e.action == "add") { return "" }
     match e.action {
         "select" => {
             if e.index >= n { return "" }
             s.selected = e.index
         }
         "add" => {
-            let names = ["Title","Text","Switch","Button"]
+            let names = ["Title","Text","Switch","Button","Task","Progress","Reset"]
             if e.index >= names.len() { return "" }
             let kind = names[e.index]
-            let tint = if kind == "Text" { 4 } else if kind == "Button" { 0 } else { 3 }
+            let tint = if kind == "Text" { 4 } else if kind == "Button" { 0 } else if kind == "Task" || kind == "Progress" { 1 } else if kind == "Reset" { 2 } else { 3 }
             let size = if kind == "Title" { 32 } else { 16 }
             s.items.push(Element { kind:kind.clone(),caption:kind.clone(),size,tint })
             s.selected = n
+        }
+        "duplicate" => {
+            let expanded: Vec<Element> = []
+            for j in 0..n {
+                expanded.push(s.items[j].clone())
+                if j == i { expanded.push(s.items[j].clone()) }
+            }
+            s.items = move expanded
+            s.selected = i+1
+        }
+        "move" => {
+            if e.index >= n { return "" }
+            let old = s.items[i].clone()
+            while s.selected < e.index {
+                s.items[s.selected] = s.items[s.selected+1].clone()
+                s.selected += 1
+            }
+            while s.selected > e.index {
+                s.items[s.selected] = s.items[s.selected-1].clone()
+                s.selected -= 1
+            }
+            s.items[s.selected] = move old
         }
         "caption" => s.items[i].caption = e.text.clone()
         "style" => {
@@ -72,4 +95,22 @@ test "removing the last item keeps the previous selection and one control surviv
         assert action.state.selected < action.state.items.len()
     }
     assert action.state.items.len() == 1
+}
+
+test "build from blank, duplicate a task, reorder and reject an invalid target" {
+    let e = Edit {state:Composition {items:starter(),selected:0},action:"blank",index:0,text:"",size:16,tint:1}
+    let .Ok(blank) = try std.json.decode<Composition>(compose(e)) else { assert false; return }
+    assert blank.items.len() == 0
+    e.state = move blank
+    for name in ["add","duplicate","caption","move"] {
+        e.action = name.clone()
+        e.index = if name == "add" { 4u64 } else { 0u64 }
+        e.text = "Passport"
+        let .Ok(next) = try std.json.decode<Composition>(compose(e)) else { assert false; return }
+        e.state = move next
+    }
+    assert e.state.items[0].caption == "Passport"
+    assert e.state.items[1].caption == "Task"
+    e.index = 2
+    assert compose(e) == ""
 }

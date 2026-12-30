@@ -46,3 +46,12 @@ The Android starter counter advanced from zero to one through adb, then to two u
 ## Device MCP
 
 Use Connect MCP in the sidebar to select a dedicated Android emulator with an open Plasma app. Ask for `device_screen`, then `device_tap` at a visible button. Compare the returned PNG with the first frame. Switch away and confirm a new screen request fails. Project-only settings must omit both device tools.
+
+## Packing list walkthrough on macOS
+
+1. Open a disposable Plasma starter and choose Design. Add a title, three tasks, a progress label and a reset button. Move Progress above the first task. Change a color, undo and redo.
+2. Inspect Blood code. Use screen, confirm, save, then close and reopen the project. Design should restore the controls. Edit the source by hand and verify that Design starts blank and Cancel preserves the edit.
+3. Select an available simulator by name. Run, check its name in Preview and repeat on an Android emulator. A disconnected selection should produce an error instead of switching devices.
+4. On Android enable taps. Click each task once and check the count advances from zero to three. Reset should restore zero. Run Test for the generated assertions.
+
+The walkthrough uses automated interactions with the macOS designer, a pointer overlay and shortened build times. The running previews were captured on an iPhone 18 Pro simulator and an Android emulator. The final AI segment is a separate Inbox example.
