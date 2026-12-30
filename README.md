@@ -11,6 +11,7 @@
 <p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
 <p align="center">
 <a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.27"></a>
+<a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license"></a>
 <a href="#try-it"><img src="assets/badges/status.svg" alt="Early alpha"></a>
 </p>
 
@@ -114,5 +115,13 @@ BLOOD_BIN="$(command -v blood)" npm test --prefix mcp
 [Simulator smoke tests and release checklist](docs/TESTING.md)
 
 This is an early macOS development tool for Plasma starters with a single `app` package. Check and Test copy the app's src directory and the native package into an isolated workspace. Multi-package apps, breakpoints, app signing for distribution and physical device deployment are outside this release.
+
+## Contributing
+
+Thanks for helping improve Studio. See the [contributor guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Erkam Yaman.
 
 The [Blood Native artwork](https://github.com/erkamyaman/blood-native/tree/main/assets) uses Anton. See the [artwork license](assets/LICENSE).
