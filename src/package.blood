@@ -1,1 +1,1 @@
-Package { name: "studio", entry: "studio.main", ffi: Ffi {}, caps: [.Process, .Env, .Fs, .Stdio] }
+Package { name: "studio", ffi: Ffi { symbols: ["studio_apply"] } }

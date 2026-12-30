@@ -41,32 +41,22 @@ struct Verification: Decodable {
   }
 
   var summary: String {
-    var lines = [String]()
-    for result in results {
-      let name = result.platform == "Ios" ? "iOS" : result.platform
-      let state =
-        ["unreached": "condition never reached", "limited": "search limit reached"][result.status]
-        ?? result.status
-      lines.append("\(name)   ·   \(state)   ·   \(result.checked) sequences checked")
-      if let issue = result.structureError { lines.append(issue) }
-      if let trace = result.trace {
-        lines.append(
-          trace.steps.isEmpty
-            ? "Initial screen"
-            : trace.steps.map { $0.map(\.description).joined(separator: " ") }.joined(
-              separator: " → "))
-        if let expected = trace.expect, expected.count == 2 {
-          lines.append("Expected \(expected[0]) to read “\(expected[1])”")
-        }
-      }
-      if let absent = result.missingTaps, !absent.isEmpty {
-        lines.append("Unvisited controls  " + absent.joined(separator: ", "))
-      }
+    struct Report: Encodable {
+      let platform, status: String
+      let checked: Int
+      let issue: String
+      let trace: Bool
+      let steps: [[String]]
+      let expected, missing: [String]
+      let output: String
     }
-    if let output {
-      lines.append("Regression saved in src/" + URL(fileURLWithPath: output).lastPathComponent)
+    let reports = results.enumerated().map { i, r in
+      Report(platform: r.platform, status: r.status, checked: r.checked, issue: r.structureError ?? "",
+             trace: r.trace != nil, steps: r.trace?.steps.map { $0.map(\.description) } ?? [],
+             expected: r.trace?.expect ?? [], missing: r.missingTaps ?? [],
+             output: i == results.count - 1 ? output.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "" : "")
     }
-    return lines.joined(separator: "\n")
+    return (try? Blood.summary.string(reports)) ?? "See Verify output below."
   }
 }
 

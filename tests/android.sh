@@ -3,7 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp "dist/Blood Native Studio.app/Contents/Resources/studio-core" "$work/"
 printf '%s\n' /runtime /compiler /node > "$work/paths"
 sdk="$work/Test Android"
 mkdir -p "$sdk/platform-tools" "$work/My App"
@@ -20,5 +19,5 @@ echo 'emulator-5560 device'
 ADB
 chmod +x "$sdk/platform-tools/adb"
 printf '%s\n' "$sdk" "/Test NDK" /jdk 36.0.0 > "$work/android-paths"
-xcrun swiftc mac/{Tasks,Android}.swift tests/AndroidTests.swift -o "$work/test"
+xcrun swiftc -import-objc-header dist/Core.h dist/libStudio.a mac/{Blood,Tasks,Android}.swift tests/AndroidTests.swift -o "$work/test"
 env -u ANDROID_HOME -u ANDROID_NDK_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME -u BUILD_TOOLS "$work/test"

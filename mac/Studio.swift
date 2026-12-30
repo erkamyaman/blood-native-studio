@@ -78,7 +78,6 @@ final class Gutter: NSRulerView {
   }
 }
 
-@main
 final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindowDelegate {
   let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 1320, height: 820),
@@ -164,29 +163,26 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     devices.views.last?.toolTip = "Refresh Android emulators"
     pausePreview.toolTip = "Pause preview"
     closePreview.toolTip = "Close preview"
-    let run = button("Run", "play.fill", "run")
-    run.bezelColor = ink(0xcf1438)
-    let newFile = button("", "plus", "new")
-    newFile.toolTip = "New project"
-    let open = button("", "folder", "open")
-    open.toolTip = "Open project"
-    let mcp = button("MCP", "point.3.connected.trianglepath.dotted", "mcp")
-    mcp.toolTip = "Connect an AI client"
-    top = toolbar([
-      logo, label("Blood Native Studio", 16, .white), open, newFile
-    ], [mcp, button("Doctor", "stethoscope", "doctor"), button("Build", "hammer", "build"),
-        button("Preview", "iphone", "preview"), target, run])
+    guard let controls: [[String]] = try? Blood.commands.decode([] as [String]) else {
+      fatalError("Studio could not load the workspace from Blood")
+    }
+    func controlsIn(_ group: String) -> [NSView] {
+      controls.filter { $0.first == group }.flatMap { item -> [NSView] in
+        if item[3] == "brand" { return [logo, label(item[1], 16, .white)] }
+        if item[3] == "target" { return [target] }
+        let control = button(item[1], item[2], item[3])
+        if item.count > 4 { control.toolTip = item[4] }
+        if item[3] == "run" { control.bezelColor = ink(0xcf1438) }
+        return [control]
+      }
+    }
+    top = toolbar(controlsIn("brand"), controlsIn("run"))
     crumb.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    tab = toolbar([crumb], [
-      button("Design", "paintbrush", "design"), button("Ask AI", "sparkles", "assistant"),
-      button("Save", "square.and.arrow.down", "save"), button("Check", "checkmark.circle", "check"),
-      button("Test", "testtube.2", "test"), button("Verify", "shield", "verify")
-    ])
+    tab = toolbar([crumb], controlsIn("file"))
     problems.isHidden = true
     picture.onError = { [weak self] message in self?.log.string += "\n" + message }
     status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    strip = toolbar([button("Console", "terminal", "console"), status, problems],
-                    [button("Stop", "stop.fill", "stop")])
+    strip = toolbar(controlsIn("console") + [status, problems], controlsIn("stop"))
     bottom = toolbar([label("●  Plasma", 12, red), label("Blood 0.0.27")], [cursor, label("UTF-8")])
     bottom.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
     for (bar, inset) in [(top, 15.0), (tab, 8.0), (strip, 5.0)] {
@@ -237,35 +233,31 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     edit.rulersVisible = true
     let heading = label("Project", 12)
     canvas.resize = { [unowned self] in
-      let w = canvas.bounds.width
-      let h = canvas.bounds.height
-      place(top, in: canvas, 0, h - 60, w, 60)
-      place(sidebar, in: canvas, 0, 29, 213, h - 90)
-      place(heading, in: sidebar, 18, h - 124, 170, 18)
-      place(title, in: sidebar, 18, h - 151, 176, 22)
-      let extra: CGFloat = devices.isHidden ? 0 : 70
-      place(scroll, in: sidebar, 14, 8 + extra, 194, h - 182 - extra)
-      place(picture.inputToggle, in: sidebar, 13, 40, 192, 28)
-      place(devices, in: sidebar, 13, 7, 187, 30)
-      place(tab, in: canvas, 214, h - 106, w - 214, 45)
-      let pw: CGFloat = preview.isHidden ? 0 : min(440, w * 0.30, (h - 215) * 0.48 + 104)
-      let output: CGFloat = collapsed ? 0 : min(145, h * 0.17)
-      place(edit, in: canvas, 214, 69 + output, w - 214 - pw, h - 176 - output)
-      place(preview, in: canvas, w - pw + 1, 29, pw - 1, h - 136)
-      place(previewTitle, in: preview, 16, h - 168, pw - 90, 20)
-      place(pausePreview, in: preview, pw - 76, h - 172, 30, 28)
-      place(closePreview, in: preview, pw - 42, h - 172, 30, 28)
-      let ratio = picture.image.map { $0.size.width / max(1, $0.size.height) } ?? 0.46
-      let width = max(0, min(pw - 48, (h - 241) * ratio))
-      let height = width / max(0.01, ratio)
-      let x = (pw-width)/2, y = (h - 179 - height)/2
-      place(shell, in: preview, x-8, y-8, width+16, height+16)
-      place(picture, in: preview, x, y, width, height)
-      picture.layer?.cornerRadius = min(width,height) * 0.095
-      place(strip, in: canvas, 214, 30 + output, w - 214 - pw, 38)
-      place(console, in: canvas, 214, 29, w - 214 - pw, output)
+      struct Window: Encodable {
+        let width, height, aspect: CGFloat
+        let android, preview, collapsed: Bool
+      }
+      struct Frame: Decodable {
+        let id, parent: String
+        let x, y, w, h: CGFloat
+      }
+      let views: [String: NSView] = [
+        "window": canvas, "toolbar": top, "sidebar": sidebar, "heading": heading,
+        "title": title, "files": scroll, "taps": picture.inputToggle, "devices": devices,
+        "tab": tab, "editor": edit, "stage": preview, "platform": previewTitle,
+        "pause": pausePreview, "close": closePreview, "bezel": shell, "screen": picture,
+        "strip": strip, "output": console, "footer": bottom
+      ]
+      let input = Window(width: canvas.bounds.width, height: canvas.bounds.height,
+                         aspect: picture.image.map { $0.size.width / max(1, $0.size.height) } ?? 0.46,
+                         android: !devices.isHidden, preview: !preview.isHidden, collapsed: collapsed)
+      guard let frames: [Frame] = try? Blood.layout.decode(input) else { return }
+      for frame in frames {
+        guard let child = views[frame.id], let parent = views[frame.parent] else { continue }
+        place(child, in: parent, frame.x, frame.y, frame.w, frame.h)
+      }
+      picture.layer?.cornerRadius = min(picture.bounds.width, picture.bounds.height) * 0.095
       console.isHidden = collapsed
-      place(bottom, in: canvas, 0, 0, w, 28)
     }
     let menu = NSMenu()
     for (name, items) in [
@@ -392,23 +384,20 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       log.string = "Choose a project containing src/package.blood"
       return
     }
-    var list = entries.compactMap { $0 as? URL }.filter {
-      $0.pathExtension == "blood" && $0.resolvingSymlinksInPath().path.hasPrefix(dir.path + "/src/")
-        && (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-    }.map { $0.resolvingSymlinksInPath() }.sorted { $0.path < $1.path }
-    guard
-      list.contains(where: {
-        $0.resolvingSymlinksInPath().path
-          == src.appendingPathComponent("package.blood").resolvingSymlinksInPath().path
-      })
-    else {
+    // Resolve on the filesystem before handing only local regular files to Blood.
+    let candidates = entries.compactMap { $0 as? URL } +
+      ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter {
+        $0.pathExtension == "json" || $0.pathExtension == "name"
+      }
+    let paths = Set(candidates.map { $0.resolvingSymlinksInPath() }.filter {
+      $0.path.hasPrefix(dir.path + "/") &&
+        (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    }.map { String($0.path.dropFirst(dir.path.count + 1)) }).sorted()
+    guard let names: [String] = try? Blood.project.decode(paths) else {
       log.string = "Missing src/package.blood"
       return
     }
-    for name in ["plasma.json", "plasma.name", "verify.json"] {
-      let u = dir.appendingPathComponent(name)
-      if fm.fileExists(atPath: u.path) && u.resolvingSymlinksInPath() == u { list.append(u) }
-    }
+    let list = names.map { dir.appendingPathComponent($0) }
     hidePreview()
     problems.isHidden = true
     if dir != root {
@@ -465,11 +454,13 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   func save() -> Bool {
     guard let url = file else { return false }
     do {
-      guard try String(contentsOf: url, encoding: .utf8) == saved else {
+      let disk = try String(contentsOf: url, encoding: .utf8)
+      let decision = try Blood.save.string([disk, saved, editor.string])
+      guard decision == "clean" || decision == "write" else {
         log.string = "File changed on disk. Copy any edits before reopening the project."
         return false
       }
-      if dirty {
+      if decision == "write" {
         try editor.string.write(to: url, atomically: true, encoding: .utf8)
         saved = editor.string
         update()
@@ -494,19 +485,13 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     let range = NSRange(location: 0, length: storage.length)
     storage.beginEditing()
     storage.addAttributes([.font: mono, .foregroundColor: ink(0xd6d8e0)], range: range)
-    let patterns = [
-      (
-        #"\b(pub|namespace|struct|fn|enum|let|const|mut|match|move|test|assert|if|else|return|true|false)\b"#,
-        0xff6481
-      ), (#"\b[A-Z][a-zA-Z0-9_]*\b"#, 0x90c9ff), (#"\b[0-9]+\b"#, 0xcfa9ff),
-      (#""[^"\n]*""#, 0xf2c887), (#"//.*"#, 0x868b9c),
-    ]
-    for (pattern, color) in patterns {
-      for match
-        in (try? NSRegularExpression(pattern: pattern).matches(in: storage.string, range: range))
-        ?? []
-      {
-        storage.addAttribute(.foregroundColor, value: ink(color), range: match.range)
+    struct Token: Decodable { let start, length, color: Int }
+    if let data = try? Blood.highlight.invoke(Data(storage.string.utf8)),
+      let spans = try? JSONDecoder().decode([Token].self, from: data)
+    {
+      for span in spans where span.start >= 0 && span.length <= storage.length - span.start {
+        storage.addAttribute(.foregroundColor, value: ink(span.color),
+                             range: NSRange(location: span.start, length: span.length))
       }
     }
     storage.endEditing()
@@ -804,4 +789,11 @@ extension Studio {
       showPreview()
     }
   }
+}
+
+
+@_cdecl("studio_mac_run")
+public func studioMacRun() -> Int32 {
+  Studio.main()
+  return 0
 }

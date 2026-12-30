@@ -1,0 +1,47 @@
+namespace studio
+
+fn dispatch(op: i32, input: str) -> str {
+    match op {
+        1 => {
+            let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
+            if args.len() != 4 { return "" }
+            let .Some(p) = plan(args[0], args[1], args[2], args[3]) else { return "" }
+            std.json.encode(p)
+        }
+        2 => {
+            let .Ok(items) = try std.json.decode<Vec<Element>>(input) else { return "" }
+            design(items)
+        }
+        3 => std.json.encode(tokens(input))
+        5 => {
+            let .Ok(results) = try std.json.decode<Vec<Report>>(input) else { return "" }
+            describe(results)
+        }
+        9 => std.json.encode(commands())
+        10 => {
+            let .Ok(fields) = try std.json.decode<Vec<str>>(input) else { return "" }
+            rule(fields)
+        }
+        8 => {
+            let .Ok(window) = try std.json.decode<Window>(input) else { return "" }
+            std.json.encode(workspace(window))
+        }
+        4 | 6 | 7 => {
+            let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
+            if op == 4 { return project(args) }
+            if op == 7 { return configuration(args) }
+            if args.len() != 3 { return "" }
+            if args[0] != args[1] { "conflict" } else if args[1] == args[2] { "clean" } else { "write" }
+        }
+        _ => ""
+    }
+}
+
+@export("studio_apply")
+pub fn apply(op: i32, input: [u8], mut output: [u8]) -> i64 {
+    let text = std.text.from_utf8_lossy(input)
+    let result = dispatch(op, text)
+    if result.len() > output.len() { return -result.len().to_i64() }
+    for i in 0..result.len() { output[i] = result.byte(i) }
+    result.len().to_i64()
+}

@@ -7,5 +7,5 @@ xcrun swiftc -parse-as-library mac/LivePreview.swift tests/LivePreviewTests.swif
 "$work/preview"
 xcrun swiftc -parse-as-library mac/DeviceInput.swift mac/Android.swift tests/DeviceInputTests.swift -o "$work/input"
 "$work/input"
-xcrun swiftc -parse-as-library mac/Verify.swift mac/AgentConfig.swift tests/ToolTests.swift -o "$work/tools"
+xcrun swiftc -parse-as-library -import-objc-header dist/Core.h dist/libStudio.a mac/Blood.swift mac/Verify.swift mac/AgentConfig.swift tests/ToolTests.swift -o "$work/tools"
 "$work/tools"

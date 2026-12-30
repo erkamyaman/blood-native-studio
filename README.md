@@ -30,6 +30,7 @@ git -C ../blood-native checkout de33a32c107bd8bdddcf634cef0750146446350d
 
 ```sh
 export BLOOD_NATIVE="$(cd ../blood-native && pwd)"
+blood pkg fetch
 ./build.sh
 open "dist/Blood Native Studio.app"
 ```
@@ -77,7 +78,7 @@ Verify searches a bounded set of interactions in Blood's iOS and Android test en
 
 Select code and press ⇧⌘K. Studio prepares a request with the selection or current file and the Verify summary or recent output. Review it, remove sensitive data and **Copy Request** for another client, or **Send** using an installed, signed-in Codex CLI or Claude Code. The CLI runs in a temporary directory. Your provider may charge for use. Studio shows the answer in Output and leaves edits to you.
 
-Studio bundles a local MCP server. Open a trusted project and click **MCP**. Pick Codex, Claude Desktop or OpenCode v2. Start with **Project only**. Copy the settings into your client configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
+Studio bundles a local MCP server written in Blood. Open a trusted project and click **MCP**. Pick Codex, Claude Desktop or OpenCode v2. Start with **Project only**. Copy the settings into your client configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
 
 | Tool | Result |
 | --- | --- |
@@ -100,10 +101,15 @@ Try asking “Run verify_ui on both platforms. Show the shortest failure you fou
 
 ## Development
 
-Studio uses Swift and AppKit for its window and editor. A Blood executable plans the commands. Plasma produces the native apps. The development bundle stores local tool paths and is ad hoc signed. Rebuild after moving the checkout. Share source instead of the local app bundle.
+Blood defines the [workspace layout and toolbar](src/workspace.blood), [syntax highlighting](src/editor.blood), [project handling](src/project.blood), [screen generator](src/designer.blood), [commands](src/main.blood) and [Verify summaries](src/verify.blood). The [Blood entry point](launch/start.blood) starts a Swift host that binds the workspace to AppKit, handles native text editing, runs processes and streams device frames. The host calls the compiled Blood core in process.
+
+The [MCP server](server/main.blood) uses Blood’s MCP and stdio packages. Node.js is still needed for the Blood Native CLI and the independent MCP client tests. If upgrading from the JavaScript server, copy a fresh configuration in Studio.
+
+Plasma produces the native apps. The development bundle stores local tool paths and is ad hoc signed. Rebuild after moving the checkout. Share source instead of the local app bundle.
 
 ```sh
 blood test studio
+blood test server
 ./tests/android.sh
 ./tests/tools.sh
 ./tests/assistant.sh

@@ -1,0 +1,90 @@
+namespace studio
+
+@derive(std.Json)
+pub struct Window {
+    width: f64
+    height: f64
+    aspect: f64
+    android: bool
+    preview: bool
+    collapsed: bool
+}
+
+@derive(std.Json)
+pub struct Frame { id: str, parent: str, x: f64, y: f64, w: f64, h: f64 }
+
+fn rect(id: str, parent: str, x: f64, y: f64, w: f64, h: f64) -> Frame {
+    Frame { id: id.clone(), parent: parent.clone(), x, y, w: std.f64.max(0.0,w), h: std.f64.max(0.0,h) }
+}
+
+fn workspace(s: Window) -> Vec<Frame> {
+    let w = s.width
+    let h = s.height
+    let extra = if s.android { 70.0 } else { 0.0 }
+    let pw = if s.preview { std.f64.min(440.0, std.f64.min(w * 0.30, (h - 215.0) * 0.48 + 104.0)) } else { 0.0 }
+    let output = if s.collapsed { 0.0 } else { std.f64.min(145.0, h * 0.17) }
+    let ratio = std.f64.max(0.01,s.aspect)
+    let width = std.f64.max(0.0, std.f64.min(pw - 48.0, (h - 241.0) * ratio))
+    let height = width / ratio
+    let x = (pw - width) / 2.0
+    let y = (h - 179.0 - height) / 2.0
+    let center = w - 214.0 - pw
+    [
+        rect("toolbar","window",0.0,h-60.0,w,60.0),
+        rect("sidebar","window",0.0,29.0,213.0,h-90.0),
+        rect("heading","sidebar",18.0,h-124.0,170.0,18.0),
+        rect("title","sidebar",18.0,h-151.0,176.0,22.0),
+        rect("files","sidebar",14.0,8.0+extra,194.0,h-182.0-extra),
+        rect("taps","sidebar",13.0,40.0,192.0,28.0),
+        rect("devices","sidebar",13.0,7.0,187.0,30.0),
+        rect("tab","window",214.0,h-106.0,w-214.0,45.0),
+        rect("editor","window",214.0,69.0+output,center,h-176.0-output),
+        rect("stage","window",w-pw+1.0,29.0,pw-1.0,h-136.0),
+        rect("platform","stage",16.0,h-168.0,pw-90.0,20.0),
+        rect("pause","stage",pw-76.0,h-172.0,30.0,28.0),
+        rect("close","stage",pw-42.0,h-172.0,30.0,28.0),
+        rect("bezel","stage",x-8.0,y-8.0,width+16.0,height+16.0),
+        rect("screen","stage",x,y,width,height),
+        rect("strip","window",214.0,30.0+output,center,38.0),
+        rect("output","window",214.0,29.0,center,output),
+        rect("footer","window",0.0,0.0,w,28.0)
+    ]
+}
+
+test "collapsed console gives its height to the editor" {
+    let s = Window { width: 980.0, height: 590.0, aspect: 0.45, android: true, preview: true, collapsed: false }
+    let open = workspace(s)
+    s.collapsed = true
+    let closed = workspace(s)
+    assert closed[16].h == 0.0
+    assert closed[8].h > open[8].h
+    assert open[8].x + open[8].w < open[9].x
+    assert open[14].w > 0.0
+    assert open[14].h < open[9].h
+    s.aspect = 2.1
+    let wide = workspace(s)
+    assert wide[14].w > wide[14].h
+    assert wide[14].w < wide[9].w
+}
+
+fn commands() -> Vec<Vec<str>> {
+    [
+        ["brand", "Blood Native Studio", "drop.fill", "brand"],
+        ["brand", "", "folder", "open", "Open project"],
+        ["brand", "", "plus", "new", "New project"],
+        ["run","MCP", "point.3.connected.trianglepath.dotted", "mcp", "Connect an AI client"],
+        ["run","Doctor", "stethoscope", "doctor"],
+        ["run","Build", "hammer", "build"],
+        ["run","Preview", "iphone", "preview"],
+        ["run","", "", "target"],
+        ["run","Run", "play.fill", "run"],
+        ["file","Design", "paintbrush", "design"],
+        ["file","Ask AI", "sparkles", "assistant"],
+        ["file","Save", "square.and.arrow.down", "save"],
+        ["file","Check", "checkmark.circle", "check"],
+        ["file","Test", "testtube.2", "test"],
+        ["file","Verify", "shield", "verify"],
+        ["console","Console", "terminal", "console"],
+        ["stop","Stop", "stop.fill", "stop"]
+    ]
+}

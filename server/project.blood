@@ -1,0 +1,89 @@
+namespace server
+
+fn collect(dir: str, relative: str, mut paths: Vec<str>, depth: u64) -> bool needs { std.sys.Fs } {
+    if depth > 64 || paths.len() > 20000 { return false }
+    let .Ok(stat) = try std.sys.Fs.stat(dir) else { return false }
+    if !(stat.kind is .Dir) { return false }
+    let .Ok(entries) = try std.sys.Fs.list(dir) else { return false }
+    for entry in entries {
+        let name = entry.name
+        let path = "$relative/$name"
+        if entry.kind is .Dir {
+            if !collect("$dir/$name",path,mut paths,depth+1) { return false }
+        } else if entry.kind is .File && name.ends_with(".blood") {
+            paths.push(path.clone())
+        }
+    }
+    true
+}
+
+fn read(path: str) -> Option<str> needs { std.sys.Fs } {
+    let .Ok(raw) = try std.sys.Fs.read_regular_bounded_nofollow(path,250000) else { return .None }
+    let .Ok(text) = try raw.to_str() else { return .None }
+    .Some(move text)
+}
+
+fn files(ctx: Context, file: Option<str>) -> mcp.Tool.Result needs { std.sys.Fs } {
+    let paths: Vec<str> = []
+    let root = ctx.root
+    if !collect("$root/src","src",mut paths,0) { return mcp.Tool.Result.error("Expected a local src directory") }
+    if file is .Some(name) {
+        for path in paths {
+            if path == name {
+                let .Some(source) = read("$root/$path") else { return mcp.Tool.Result.error("Expected a local UTF-8 file under 250 KB") }
+                let key = std.json.encode(path)
+                let body = std.json.encode(source)
+                return mcp.Tool.Result.text("{\"file\":$key,\"source\":$body}")
+            }
+        }
+        return mcp.Tool.Result.error("Choose a file listed by project_info")
+    }
+    let rule = "null"
+    if (try std.sys.Fs.stat("$root/verify.json")) is .Ok(_) {
+        let .Some(text) = read("$root/verify.json") else { return mcp.Tool.Result.error("Cannot read local rule") }
+        let .Ok(value) = try std.json.Value.parse(text) else { return mcp.Tool.Result.error("Invalid verify.json") }
+        rule = value.encode()
+    }
+    let listing = std.json.encode(paths)
+    mcp.Tool.Result.text("{\"files\":$listing,\"rule\":$rule}")
+}
+
+fn execute(ctx: Context, options: Option<VerifyArgs>) -> mcp.Tool.Result needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.os.Libc } {
+    let .Ok(tmp) = try std.os.temp_dir(std.sys.temp_dir(),"studio") else { return mcp.Tool.Result.error("Cannot create scratch directory") }
+    defer { let _ = std.os.remove_all(tmp) ?? () }
+    let root = ctx.root
+    let args: Vec<str> = ["BLOOD=${ctx.compiler}",ctx.node.clone(),"${ctx.runtime}/packages/blood-native/bin/blood-native.mjs"]
+    if options is .Some(v) {
+        if v.platform != "both" && v.platform != "android" && v.platform != "ios" { return mcp.Tool.Result.error("Invalid platform") }
+        if v.mode != "auto" && v.mode != "rule" && v.mode != "structure" { return mcp.Tool.Result.error("Invalid mode") }
+        args.push("verify")
+        let present = (try std.sys.Fs.stat("$root/verify.json")) is .Ok(_)
+        if v.mode == "structure" || (v.mode == "auto" && !present) { args.push("--structure") }
+        else if read("$root/verify.json") is .None { return mcp.Tool.Result.error("Expected a local rule") }
+        args.push("--platform")
+        args.push(v.platform.clone())
+        args.push("--out")
+        args.push("$tmp/test.blood")
+    } else { args.push("test") }
+    args.push("--project")
+    args.push(root.clone())
+    let cmd = std.sys.command("/usr/bin/env")
+    cmd.args = move args
+    cmd.cwd = root.clone()
+    cmd.timeout_ns = 300000000000
+    let .Ok(out) = try std.sys.run_bytes(cmd,4194304) else { return mcp.Tool.Result.error("Cannot run Blood Native") }
+    if out.truncated || out.timed_out { return mcp.Tool.Result.error("Run exceeded the time or output limit") }
+    let .Code(code) = out.status else { return mcp.Tool.Result.error("Task interrupted") }
+    let text = std.text.from_utf8_lossy(out.stdout)
+    if options is .Some(_) {
+        if (try std.json.Value.parse(text)) is .Ok(report) {
+            if (try report.get("results")) is .Ok(results) {
+                let data = results.encode()
+                return mcp.Tool.Result.text("{\"exit\":$code,\"results\":$data}")
+            }
+        }
+    }
+    let stdout = std.json.encode(text)
+    let stderr = std.json.encode(std.text.from_utf8_lossy(out.stderr))
+    mcp.Tool.Result.text("{\"exit\":$code,\"stdout\":$stdout,\"stderr\":$stderr}")
+}

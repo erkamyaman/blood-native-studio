@@ -1,0 +1,39 @@
+namespace studio
+
+fn project(files: Vec<str>) -> str {
+    let names: Vec<str> = []
+    let manifest = false
+    for name in files {
+        if !name.starts_with("src/") || !name.ends_with(".blood") { continue }
+        if name.contains("/.") || name.contains("//") { continue }
+        if name == "src/package.blood" { manifest = true }
+        names.push(name.clone())
+    }
+    if !manifest { return "" }
+    for config in ["plasma.json","plasma.name","verify.json"] {
+        for name in files {
+            if name == config { names.push(config.clone()); break }
+        }
+    }
+    std.json.encode(names)
+}
+
+fn configuration(fields: Vec<str>) -> str {
+    if fields.len() < 3 { return "" }
+    let bin = std.json.encode(fields[1])
+    let args = std.json.encode(fields[2..].to_vec())
+    match fields[0] {
+        "codex" => "[mcp_servers.blood_native_studio]\ncommand = $bin\nargs = $args\ntool_timeout_sec = 320"
+        "opencode" => {
+            let command = std.json.encode(fields[1..].to_vec())
+            "{\"mcp\":{\"servers\":{\"blood-native-studio\":{\"type\":\"local\",\"command\":$command}}}}"
+        }
+        "desktop" => "{\"mcpServers\":{\"blood-native-studio\":{\"command\":$bin,\"args\":$args}}}"
+        _ => ""
+    }
+}
+
+test "project requires a manifest and filters traversal and hidden files" {
+    assert project(["src/main.blood"]) == ""
+    assert project(["plasma.json","src/package.blood","src/../other.blood","src/.temp.blood","src/main.blood"]) == "[\"src/package.blood\",\"src/main.blood\",\"plasma.json\"]"
+}

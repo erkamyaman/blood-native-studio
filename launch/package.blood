@@ -1,0 +1,7 @@
+Package {
+    name: "launch", entry: "launch.main",
+    ffi: Ffi {
+        symbols: ["studio_mac_run"],
+        macos: Link { libs: ["StudioHost"], lib_dirs: ["vendor/lib"], ld_flags: ["-Wl,-rpath,@loader_path/lib"] }
+    }
+}

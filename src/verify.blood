@@ -1,0 +1,61 @@
+namespace studio
+
+// The platform bridge normalizes heterogeneous JSON steps into strings.
+@derive(std.Json)
+pub struct Report {
+    platform: str
+    status: str
+    checked: u64
+    issue: str
+    trace: bool
+    steps: Vec<Vec<str>>
+    expected: Vec<str>
+    missing: Vec<str>
+    output: str
+}
+
+fn describe(results: Vec<Report>) -> str {
+    let lines: Vec<str> = []
+    for r in results {
+        let name = if r.platform == "Ios" { "iOS" } else { r.platform.clone() }
+        let state = match r.status {
+            "unreached" => "condition never reached"
+            "limited" => "search limit reached"
+            _ => r.status.clone()
+        }
+        lines.push("$name   ·   $state   ·   ${r.checked} sequences checked")
+        if r.issue != "" { lines.push(r.issue.clone()) }
+        if r.trace {
+            let steps: Vec<str> = []
+            for step in r.steps { steps.push(std.text.join(step, " ")) }
+            if steps.len() == 0 { lines.push("Initial screen") }
+            else { lines.push(std.text.join(steps, " → ")) }
+            if r.expected.len() == 2 {
+                lines.push("Expected ${r.expected[0]} to read “${r.expected[1]}”")
+            }
+        }
+        if r.missing.len() > 0 {
+            let names = std.text.join(r.missing,", ")
+            lines.push("Unvisited controls  $names")
+        }
+        if r.output != "" { lines.push("Regression saved in src/${r.output}") }
+    }
+    std.text.join(lines,"\n")
+}
+
+fn rule(fields: Vec<str>) -> str {
+    if fields.len() != 4 || fields[0].trim() == "" { return "" }
+    let expect = std.json.encode(fields[..2].to_vec())
+    if fields[2] == "" {
+        if fields[3] != "" { return "" }
+        return "{\"depth\":4,\"expect\":$expect}\n"
+    }
+    let condition = std.json.encode(fields[2..].to_vec())
+    "{\"depth\":4,\"expect\":$expect,\"when\":$condition}\n"
+}
+
+test "expectations require a path, including conditional expectations" {
+    assert rule([" ","value","",""]) == ""
+    assert rule(["screen/title","Inbox","","active"]) == ""
+    assert rule(["screen/title","Inbox","screen/tab","active"]).contains("\"when\":[\"screen/tab\",\"active\"]")
+}

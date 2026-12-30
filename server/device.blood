@@ -1,0 +1,86 @@
+namespace server
+
+pub struct Frame { width: u64, height: u64, at: u64 }
+
+fn valid_serial(id: str) -> bool {
+    if id.len() == 0 || id.len() > 256 { return false }
+    for i in 0..id.len() {
+        let b = id.byte(i)
+        if (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 95 { continue }
+        return false
+    }
+    true
+}
+
+fn package_id(root: str) -> str needs { std.sys.Fs } {
+    let path = "$root/plasma.name"
+    if (try std.sys.Fs.stat(path)) is .Ok(_) {
+        let .Some(raw) = read(path) else { return "" }
+        let name = raw.trim_end()
+        if name.len() == 0 || name.len() > 40 { return "" }
+        for i in 0..name.len() {
+            let b = name.byte(i)
+            if (b >= 97 && b <= 122) || (i > 0 && b >= 48 && b <= 57) { continue }
+            return ""
+        }
+        return "dev.bloodnative.plasma.$name"
+    }
+    let hash = std.crypto.sha256(root)
+    let suffix = std.enc.hex_str(hash[..10])
+    "dev.bloodnative.local.app$suffix"
+}
+
+fn adb(ctx: Context, args: Vec<str>) -> Option<Vec<u8>> needs { std.sys.Process } {
+    let cmd = std.sys.command(ctx.adb)
+    cmd.timeout_ns = 10000000000
+    cmd.args = ["-s",ctx.serial.clone()]
+    for arg in args { cmd.args.push(arg.clone()) }
+    let .Ok(out) = try std.sys.run_bytes(cmd,11000000) else { return .None }
+    if out.truncated || out.timed_out || !(out.status is .Code(0)) { return .None }
+    .Some(out.stdout)
+}
+
+fn foreground(ctx: Context) -> bool needs { std.sys.Process } {
+    let .Some(data) = adb(ctx,["shell","dumpsys","window"]) else { return false }
+    let text = std.text.from_utf8_lossy(data)
+    for line in text.split("\n") {
+        if line.trim().starts_with("mCurrentFocus=Window{") {
+            let name = ctx.package_id
+            return line.contains(" $name/")
+        }
+    }
+    false
+}
+
+fn capture(mut ctx: Context, tap: Option<Point>) -> mcp.Tool.Result needs { std.sys.Process, std.sys.Clock } {
+    let last = std.mem.replace(mut ctx.frame,.None)
+    if ctx.adb == "" || !foreground(ctx) { return mcp.Tool.Result.error("Open the project on the selected Android device first") }
+    if tap is .Some(p) {
+        let .Some(f) = last else { return mcp.Tool.Result.error("Capture the device first") }
+        if std.sys.Clock.now() - f.at > 30000000000 || p.x >= f.width || p.y >= f.height {
+            return mcp.Tool.Result.error("Use pixel coordinates from a fresh device screenshot")
+        }
+        if adb(ctx,["shell","input","tap","${p.x}","${p.y}"]) is .None { return mcp.Tool.Result.error("Tap failed") }
+        std.time.sleep(std.time.millis(350))
+        if !foreground(ctx) { return mcp.Tool.Result.error("The project lost focus") }
+    }
+    let .Some(png) = adb(ctx,["exec-out","screencap","-p"]) else { return mcp.Tool.Result.error("Cannot capture display") }
+    if !foreground(ctx) || png.len() < 24 || std.bytes.load_u32_be(png,0) != 0x89504e47 {
+        return mcp.Tool.Result.error("No project frame available")
+    }
+    let width = std.bytes.load_u32_be(png,16).to_u64()
+    let height = std.bytes.load_u32_be(png,20).to_u64()
+    if width == 0 || height == 0 || width > 65536 || height > 65536 { return mcp.Tool.Result.error("Invalid dimensions") }
+    let data = ""
+    std.enc.push_base64(mut data,png,png.len(),.Standard)
+    let name = ctx.package_id
+    let info = "{\"package\":\"$name\",\"width\":$width,\"height\":$height}"
+    ctx.frame = .Some(Frame { width, height, at: std.sys.Clock.now() })
+    mcp.Tool.Result { content: [.Text(move info),.Image { data_base64: move data, mime_type: "image/png" }] }
+}
+
+test "device selection is explicit" {
+    assert valid_serial("emulator-5586")
+    assert !valid_serial("")
+    assert !valid_serial("a b")
+}

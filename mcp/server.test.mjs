@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 const runtime = process.env.BLOOD_NATIVE
 async function open(t, root, checkout, compiler, extra=[]) {
   const client = new Client({ name:'studio-test', version:'1' })
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('./server.mjs',import.meta.url)),root,checkout,compiler,...extra] }))
+  await client.connect(new StdioClientTransport({ command: process.env.STUDIO_SERVER ?? fileURLToPath(new URL('../dist/Blood Native Studio.app/Contents/Resources/studio-mcp',import.meta.url)), args: [root,checkout,compiler,process.execPath,...extra] }))
   t.after(() => client.close())
   return (name, args={}) => client.callTool({ name, arguments: args },undefined,{timeout:310000})
 }
@@ -76,7 +76,7 @@ case "$*" in
 *) exit 1 ;;
 esac`,{mode:0o755})
   const plain = await open(t,root,root,process.execPath)
-  assert.equal((await plain('device_screen')).isError,true)
+  await assert.rejects(plain('device_screen'), {code: -32602, message: /unknown tool: device_screen/})
   const call = await open(t,root,root,process.execPath,[adb,'testdevice'])
   const tap = () => call('device_tap',{x:10,y:20})
   writeFileSync(adb+'.focus','demo')

@@ -29,10 +29,9 @@ mkdir -p "$app/MacOS" "$app/Resources"
 printf '%s\n' "$runtime" "$compiler" "$node" > "$app/Resources/paths"
 printf '%s\n' "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" "${ANDROID_NDK_HOME:-}" \
   "${JAVA_HOME:-}" "${BUILD_TOOLS:-}" > "$app/Resources/android-paths"
-mkdir -p "$app/Resources/mcp"
-cp mcp/{package.json,package-lock.json,server.mjs,device.mjs} "$app/Resources/mcp/"
-npm ci --prefix "$app/Resources/mcp" --omit=dev --ignore-scripts --no-bin-links --no-audit --no-fund --prefer-offline
-"$compiler" build studio.main -o "$app/Resources/studio-core"
+"$compiler" build server.main --frozen -o "$app/Resources/studio-mcp"
+codesign --force -s - "$app/Resources/studio-mcp"
+"$compiler" build studio --emit staticlib --emit-header "$stage/Core.h" -o "$stage/libStudio.a"
 cp mac/Info.plist "$app"
 icons="$stage/Studio.iconset"
 mkdir "$icons"
@@ -41,7 +40,17 @@ for size in 16 32 128 256 512; do
   sips -Z "$((size * 2))" assets/icon.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$app/Resources/Studio.icns"
-xcrun swiftc -parse-as-library mac/*.swift -o "$app/MacOS/Studio"
+mkdir -p "$app/MacOS/lib" "$stage/launch/vendor/lib"
+cp launch/*.blood "$stage/launch/"
+printf '%s\n' 'Workspace { members: ["launch"], toolchain: "0.0.27" }' > "$stage/workspace.blood"
+host="$stage/launch/vendor/lib/libStudioHost.dylib"
+xcrun swiftc -emit-library -module-name StudioHost -target arm64-apple-macosx15.0 \
+  -import-objc-header "$stage/Core.h" mac/*.swift "$stage/libStudio.a" \
+  -Xlinker -install_name -Xlinker @rpath/libStudioHost.dylib -o "$host"
+codesign --force -s - "$host"
+(cd "$stage" && "$compiler" build launch.main -o "$app/MacOS/Studio")
+mv "$host" "$app/MacOS/lib/"
+cp "$stage/Core.h" "$stage/libStudio.a" dist/
 codesign --force -s - "$stage/$name"
 codesign --verify --deep --strict "$stage/$name"
 if [[ -e "dist/$name" ]]; then mv "dist/$name" "$stage/previous"; fi

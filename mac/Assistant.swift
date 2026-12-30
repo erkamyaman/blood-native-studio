@@ -79,12 +79,12 @@ extension Studio {
     }
     do {
       let tools = try Tasks()
-      let server = tools.resources.appendingPathComponent("mcp/server.mjs")
-      var args = [server.path, root.path, tools.paths[0], tools.paths[1]]
+      let server = tools.resources.appendingPathComponent("studio-mcp")
+      var args = [root.path, tools.paths[0], tools.paths[1], tools.paths[2]]
       if let device {
         args += [AndroidTools(resources: tools.resources).adb.path, device]
       }
-      let command = tools.paths[2]
+      let command = server.path
       let text = try format.render(command: command, args: args)
       let board = NSPasteboard.general
       board.clearContents()

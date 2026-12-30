@@ -44,20 +44,14 @@ extension Studio {
     alert.addButton(withTitle: "Cancel")
     while alert.runModal() == .alertFirstButtonReturn {
       let values = fields.map(\.stringValue)
-      guard !values[0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-        !values[2].isEmpty || values[3].isEmpty
-      else {
+      guard let json = try? Blood.rule.string(values) else {
         alert.informativeText =
           "Enter a view path and supply a condition path if you entered condition text."
         continue
       }
       guard canLeave() else { return }
-      var rule: [String: Any] = ["expect": Array(values.prefix(2)), "depth": 4]
-      if !values[2].isEmpty { rule["when"] = Array(values.suffix(2)) }
       do {
-        var data = try JSONSerialization.data(
-          withJSONObject: rule, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        data.append(10)
+        let data = Data(json.utf8)
         try data.write(to: destination, options: .withoutOverwriting)
         load(root)
         show(destination)

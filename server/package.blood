@@ -1,0 +1,9 @@
+Package {
+    name: "server", entry: "server.main",
+    ffi: Ffi {},
+    caps: [.Fs,.Env,.Stdio,.Process,.Clock],
+    deps: [
+        Dep { name: "mcp", source: .Blood },
+        Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
+    ]
+}

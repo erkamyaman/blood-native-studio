@@ -36,24 +36,6 @@ fn plan(action: str, target: str, path: str, device: str) -> Option<Plan> {
     }
 }
 
-pub fn main() -> u8 {
-    provide { std.os.Libc } {
-        provide { std.sys.Host } {
-            provide { std.os.Argv } {
-                let args = std.os.args()
-                if args.len() != 4 { return 2u8 }
-                match plan(args[0], args[1], args[2], args[3]) {
-                    .Some(p) => {
-                        let _ = std.os.print(std.json.encode(p)) ?? ()
-                        0u8
-                    }
-                    .None => 2u8
-                }
-            }
-        }
-    }
-}
-
 test "simulator builds and runs use different targets" {
     let b = plan("build", "ios", "/My App", "") ?? Plan { tool: "", args: [] }
     assert b.args[1] == "ios-sim"

@@ -1,0 +1,11 @@
+namespace launch
+
+extern service AppKit {
+    fn run() -> i32 = "studio_mac_run"
+}
+
+pub fn main() -> u8 {
+    provide { AppKit } {
+        AppKit.run().to_u8()
+    }
+}

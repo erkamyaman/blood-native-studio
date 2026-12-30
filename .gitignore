@@ -8,3 +8,4 @@ node_modules/
 *.xcuserstate
 xcuserdata/
 *.log
+launch/vendor/lib/

@@ -2,14 +2,14 @@ import AppKit
 
 private let tones = [0xFF5369, 0x73D9B7, 0x91B8FF, 0xF5F5F8, 0xABB1C1]
 
-private enum Kind: String, CaseIterable {
+private enum Kind: String, CaseIterable, Encodable {
   case title = "Title"
   case text = "Text"
   case toggle = "Switch"
   case button = "Button"
 }
 
-private struct Element {
+private struct Element: Encodable {
   let kind: Kind
   var caption: String
   var size: Int
@@ -20,13 +20,7 @@ private struct Element {
     size = kind == .title ? 32 : 16
     tint = kind == .title || kind == .toggle ? 3 : kind == .text ? 4 : 0
   }
-  var literal: String {
-    caption.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
-      .map(String.init).joined()
-      .replacingOccurrences(of: "\\", with: "\\\\")
-      .replacingOccurrences(of: "\"", with: "\\\"")
-      .replacingOccurrences(of: "$", with: "$$")
-  }
+
 }
 
 final class Designer: NSObject, NSTextFieldDelegate {
@@ -43,72 +37,7 @@ final class Designer: NSObject, NSTextFieldDelegate {
   }
 
   private static func source(_ items: [Element]) -> String {
-    var fields = ["taps: i64 = 0"]
-    var messages = ["Tap"]
-    var updates = [".Tap => { s.taps += 1 }"]
-    var views = [String]()
-    var checks = [String]()
-    for (i, e) in items.enumerated() {
-      let color = String(format: "native.rgb(0x%06X)", tones[e.tint])
-      let font = "font_size: \(e.size).0"
-      let key = "item\(i)"
-      checks.append("assert t.has(\"screen/\(key)\")")
-      switch e.kind {
-      case .title, .text:
-        let weight = e.kind == .title ? "Bold" : "Regular"
-        views.append(
-          "v.text(\"\(key)\", \"\(e.literal)\", native.Style { \(font), weight: .\(weight), color: \(color) })"
-        )
-      case .toggle:
-        fields.append("enabled\(i): bool = true")
-        messages.append("Toggle\(i)(bool)")
-        updates.append(".Toggle\(i)(value) => { s.enabled\(i) = value }")
-        views.append(
-          """
-          v.row("\(key)", native.Style { align: .Center, gap: 12.0 }) { v =>
-                      v.text("label", "\(e.literal)", native.Style { flex: 1.0, \(font), color: \(color) })
-                      v.switch("switch", s.enabled\(i), \(color)) { value => .Toggle\(i)(value) }
-                  }
-          """)
-      case .button:
-        views.append(
-          "v.button(\"\(key)\", \"\(e.literal)\", .Tap, native.Style { \(font), weight: .Semibold, radius: 14.0, padding_y: 14.0, background: \(color), color: native.BLACK, press_scale: 0.97 })"
-        )
-      }
-    }
-    if let i = items.firstIndex(where: { $0.kind == .button }) {
-      views.append(
-        #"v.text("total", "Taps  ${s.taps}", native.Style { font_size: 14.0, color: native.WHITE })"#
-      )
-      checks += ["t.tap(\"screen/item\(i)\")", "assert t.text(\"screen/total\") == \"Taps  1\""]
-    }
-    return """
-      namespace app
-
-      @derive(Eq, std.Json)
-      pub struct State { \(fields.joined(separator: ", ")) }
-
-      @derive(Eq)
-      pub enum Msg { \(messages.joined(separator: ", ")) }
-
-      pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
-          match msg {
-              \(updates.joined(separator: "\n        "))
-          }
-      }
-
-      pub fn draw(s: State, mut v: native.View<Msg>) {
-          v.scroll("screen", native.Style { flex: 1.0, padding_top: v.env.top + 24.0, padding_bottom: v.env.bottom + 24.0, padding_x: 24.0, gap: 18.0, background: native.rgb(0x101114) }) { v =>
-              \(views.joined(separator: "\n        "))
-          }
-      }
-
-      test "screen controls" {
-          let t = native.Test.open<State, Msg>(State {}, draw, on)
-          \(checks.joined(separator: "\n    "))
-      }
-
-      """
+    (try? Blood.design.string(items)) ?? ""
   }
 
   private var items = starter
@@ -279,7 +208,7 @@ extension Studio {
       return
     }
     let before = editor.string
-    guard let code = Designer().compose() else { return }
+    guard let code = Designer().compose(), !code.isEmpty else { return }
     let confirm = NSAlert()
     confirm.messageText = "Replace the entire editor buffer for src/main.blood?"
     confirm.informativeText =

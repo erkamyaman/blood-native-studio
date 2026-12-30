@@ -1,0 +1,106 @@
+namespace server
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct SourceArgs { file: str }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct VerifyArgs {
+    platform: str = "both"
+    mode: str = "auto"
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Point { x: u64, y: u64 }
+
+pub struct Context {
+    root: str
+    runtime: str
+    compiler: str
+    node: str
+    adb: str = ""
+    serial: str = ""
+    package_id: str = ""
+    frame: Option<Frame> = .None
+}
+
+fn tool(name: str, description: str, schema: str) -> mcp.Tool fails { mcp.Error } {
+    mcp.Tool.new(name.clone(), description.clone(), mcp.Schema.parse(schema)?)
+}
+
+fn serve(mut ctx: Context) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Env, std.os.Libc } {
+    try {
+        let empty = r#"{"type":"object","properties":{},"additionalProperties":false}"#
+        let tools: Vec<mcp.Tool> = [
+            tool("project_info","List saved Blood files and the current Verify rule.",empty)?,
+            tool("read_source","Read one project source file.",r#"{"type":"object","properties":{"file":{"type":"string"}},"required":["file"],"additionalProperties":false}"#)?,
+            tool("run_tests","Run the trusted project's saved tests.", empty)?,
+            tool("verify_ui","Explore the trusted app and return traces and regression source without installing tests. Exit 2 is inconclusive.",r#"{"type":"object","properties":{"platform":{"type":"string","enum":["ios","android","both"]},"mode":{"type":"string","enum":["auto","rule","structure"]}},"additionalProperties":false}"#)?
+        ]
+        if ctx.adb != "" {
+            tools.push(tool("device_screen","Capture the entire selected Android test display including overlays.",empty)?)
+            tools.push(tool("device_tap","Tap a pixel from a recent frame and capture the new display. Changes app state.",r#"{"type":"object","properties":{"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0}},"required":["x","y"],"additionalProperties":false}"#)?)
+        }
+        let catalog = mcp.Catalog.new(tools: move tools)?
+        let config = mcp.Session.Config.new("blood-native-studio","0.1.0")
+        config.max_message_bytes = 16777216
+        let session = mcp.Session.new(move config, move catalog)?
+        let runner = mcp.stdio.Runner.new()
+        while runner.next(mut session)? is .Some(event) {
+            match move event {
+                .CallTool(call) => {
+                    let result = handle(mut ctx, call)
+                    let _ = session.reply_tool(call.id, move result)
+                }
+                _ => ()
+            }
+        }
+        0
+    } catch {
+        mcp.Error { message, .. } => { std.sys.Stdio.eprintln(message); 1 }
+        mcp.stdio.Error { message, .. } => { std.sys.Stdio.eprintln(message); 1 }
+    }
+}
+
+fn handle(mut ctx: Context, call: mcp.Tool.Call) -> mcp.Tool.Result needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Env, std.os.Libc } {
+    match call.name {
+        "project_info" => files(ctx, .None)
+        "read_source" => {
+            let .Ok(arg) = try call.decode<SourceArgs>() else { return mcp.Tool.Result.error("Expected file") }
+            files(ctx, .Some(arg.file))
+        }
+        "run_tests" => execute(ctx, .None)
+        "verify_ui" => {
+            let .Ok(arg) = try call.decode<VerifyArgs>() else { return mcp.Tool.Result.error("Invalid Verify options") }
+            execute(ctx, .Some(move arg))
+        }
+        "device_screen" => capture(mut ctx, .None)
+        "device_tap" => {
+            let .Ok(point) = try call.decode<Point>() else { return mcp.Tool.Result.error("Expected integer x and y") }
+            capture(mut ctx, .Some(move point))
+        }
+        _ => mcp.Tool.Result.error("Unknown tool")
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.os.Libc } {
+        provide { std.sys.Host } {
+            provide { std.os.Argv } {
+                let a = std.os.args()
+                if a.len() != 4 && a.len() != 6 { return 2u8 }
+                let ctx = Context { root: a[0].clone(), runtime: a[1].clone(), compiler: a[2].clone(), node: a[3].clone() }
+                if a.len() == 6 {
+                    if !a[4].starts_with("/") || !valid_serial(a[5]) { return 2u8 }
+                    ctx.adb = a[4].clone()
+                    ctx.serial = a[5].clone()
+                    ctx.package_id = package_id(ctx.root)
+                    if ctx.package_id == "" { return 2u8 }
+                }
+                serve(mut ctx)
+            }
+        }
+    }
+}

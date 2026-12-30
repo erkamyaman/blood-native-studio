@@ -24,9 +24,6 @@ struct Tasks {
   ) throws -> (
     Process, URL?, String
   ) {
-    let core = Process()
-    let output = Pipe()
-    core.executableURL = resources.appendingPathComponent("studio-core")
     let needsAndroid =
       target == "android" && ["doctor", "run", "build", "snapshot"].contains(action)
     let android = needsAndroid ? AndroidTools(resources: resources) : nil
@@ -38,13 +35,7 @@ struct Tasks {
     let command =
       action == "verify" && !FileManager.default.fileExists(atPath: rules.path)
       ? "structure" : action
-    core.arguments = [command, target, action == "create" ? name : root.path, device]
-    core.standardOutput = output
-    try core.run()
-    let bytes = output.fileHandleForReading.readDataToEndOfFile()
-    core.waitUntilExit()
-    guard core.terminationStatus == 0 else { throw CocoaError(.executableLoad) }
-    let plan = try JSONDecoder().decode(Plan.self, from: bytes)
+    let plan: Plan = try Blood.plan.decode([command, target, action == "create" ? name : root.path, device])
     let task = Process()
     var env = ProcessInfo.processInfo.environment
     env["PATH"] =
