@@ -29,6 +29,12 @@ The video shows the macOS development build. The Mac download is alpha 1. The Wi
 
 To check or test an existing workspace, install Blood 0.0.28 on your PATH. Verify needs Node 24 and `BLOOD_NATIVE` pointing to your Blood Native checkout. Only run projects you trust. The bundled MCP server and on-save automation currently require the Mac app.
 
+### Customize the Windows and Linux workbench
+
+In a source build, choose **Customize** or press **Ctrl+,**. Preview Graphite, Midnight or Ink, choose an editor font size, move the workspace panel to either side or hide it, and change its width. Adjust output rows, wrapping and line numbers independently. **Cancel** restores the previous layout. **Reset defaults** previews the original layout until you save.
+
+Use **Ctrl+B** to toggle the workspace panel and **Ctrl++** or **Ctrl+-** to zoom. Preferences are local to your account and apply across projects. They live in `Blood Native Studio/workbench.json` under %APPDATA% on Windows or XDG_CONFIG_HOME (normally ~/.config) on Linux. Alpha 4 predates these settings.
+
 ### Windows and Linux quick start
 
 1. Press **Ctrl+N** and choose a parent folder. Give your Plasma starter a lowercase name like `cabinbag`. Existing folders are never replaced.

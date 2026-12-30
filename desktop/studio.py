@@ -1,3 +1,4 @@
+import preferences
 import math
 import queue
 import re
@@ -117,16 +118,13 @@ label(active,'◆',accent,-11).pack(side='left',padx=(16,6))
 crumb=label(active,'',fg,-13)
 crumb.pack(side='left',padx=(0,18),pady=10)
 def fold():
-    if log.winfo_manager():
-        log.pack_forget()
-        collapse.configure(text='Show output')
-    else:
-        log.pack(fill='x')
-        collapse.configure(text='Hide output')
+    adjust('folded',not prefs['folded'])
+
+
 def wrap_lines():
-    wrapping=editor.cget('wrap')=='none'
-    editor.configure(wrap='char' if wrapping else 'none')
-    wrap_button.configure(text='Unwrap lines' if wrapping else 'Wrap lines')
+    adjust('wrap',not prefs['wrap'])
+
+
 wrap_button=button(tab,'Wrap lines',wrap_lines)
 wrap_button.configure(fg=muted,font=(sans,-12))
 wrap_button.pack(side='right',padx=5)
@@ -183,7 +181,8 @@ def redraw(first, last):
         info = editor.dlineinfo(index)
         if not info:
             break
-        gutter.create_text(41, info[1], text=index.split('.')[0], fill='#76788c', anchor='ne', font=(mono, -14))
+        gutter.create_text(int(gutter['width'])-7, info[1], text=index.split('.')[0],
+                           fill=preferences.THEMES[prefs['theme']][3], anchor='ne',font=(mono,-prefs['size']))
         index = editor.index(index + ' +1line')
 
 
@@ -1339,6 +1338,114 @@ def close():
         root.destroy()
 
 
+settings_file = None if '--smoke' in sys.argv else preferences.location()
+prefs = preferences.read(settings_file) if settings_file else preferences.DEFAULT.copy()
+
+
+def persist():
+    if settings_file:
+        try:
+            preferences.write(settings_file,prefs)
+        except OSError as exc:
+            status.configure(text='Could not save settings: '+str(exc),fg=accent)
+
+
+def apply_layout():
+    surface,ink,selection,_,caret=preferences.THEMES[prefs['theme']]
+    editor.configure(font=(mono,-prefs['size']),bg=surface,fg=ink,selectbackground=selection,
+                     insertbackground=caret,wrap='char' if prefs['wrap'] else 'none')
+    area.configure(bg=surface)
+    gutter.configure(bg=surface,width=max(48,prefs['size']*4))
+    gutter.pack_forget()
+    if prefs['numbers']:
+        gutter.pack(side='left',fill='y',before=scroll)
+    side.pack_forget()
+    if prefs['sidebar']!='Hidden':
+        side.configure(width=min(prefs['width'],max(220,root.winfo_width()-490)) if root.winfo_width()>1 else prefs['width'])
+        side.pack(side=prefs['sidebar'].lower(),fill='y',padx=1,before=tab)
+    log.configure(height=prefs['output'])
+    if prefs['folded']:
+        log.pack_forget()
+    elif not log.winfo_manager():
+        log.pack(fill='x')
+    collapse.configure(text='Show output' if prefs['folded'] else 'Hide output')
+    wrap_button.configure(text='Unwrap lines' if prefs['wrap'] else 'Wrap lines')
+    redraw(*editor.yview())
+
+
+def adjust(key,value):
+    prefs[key]=value
+    apply_layout()
+    persist()
+    return 'break'
+
+
+def customize(_=None):
+    original=prefs.copy()
+    window=tk.Toplevel(root,bg=panel)
+    window.title('Customize Studio')
+    window.transient(root)
+    window.resizable(False,False)
+    body=tk.Frame(window,bg=panel,padx=22,pady=18)
+    body.pack(fill='both')
+    label(body,'Your workspace',fg,-19,True).grid(row=0,column=0,columnspan=2,sticky='w')
+    label(body,'Preview changes here. Save to use them across projects.',muted,-12).grid(
+        row=1,column=0,columnspan=2,sticky='w',pady=(3,16))
+    fields={}
+    def preview(*_):
+        prefs.update({key:v.get() for key,v in fields.items()})
+        apply_layout()
+    for i,(key,name) in enumerate([('theme','Editor theme'),('size','Font size (px)'),
+                                  ('sidebar','Workspace panel'),('width','Panel width (px)'),
+                                  ('output','Output rows')],2):
+        label(body,name,fg,-13).grid(row=i,column=0,sticky='w',pady=7)
+        var=(tk.IntVar if isinstance(prefs[key],int) else tk.StringVar)(window,prefs[key])
+        fields[key]=var
+        control=ttk.Combobox(body,textvariable=var,state='readonly',width=18,
+            values=list(preferences.OPTIONS[key]) if key!='width' else sorted(set([220,236,260,280,320,360,400,prefs[key]])))
+        control.grid(row=i,column=1,sticky='ew',padx=(20,0))
+        var.trace_add('write',preview)
+    for i,(key,name) in enumerate([('numbers','Show line numbers'),('wrap','Wrap long lines'),('folded','Collapse output')],7):
+        var=tk.BooleanVar(window,prefs[key])
+        fields[key]=var
+        tk.Checkbutton(body,text=name,variable=var,bg=panel,fg=fg,selectcolor=bg,activebackground=panel,
+                       activeforeground=fg,font=(sans,-13)).grid(row=i,column=0,columnspan=2,sticky='w',pady=3)
+        var.trace_add('write',preview)
+    def reset():
+        for key,var in fields.items():
+            var.set(preferences.DEFAULT[key])
+    def close_settings(save=False):
+        window.destroy()
+        if save:
+            persist()
+        else:
+            prefs.update(original)
+            apply_layout()
+        editor.focus_set()
+    actions=tk.Frame(body,bg=panel)
+    actions.grid(row=10,column=0,columnspan=2,sticky='ew',pady=(16,0))
+    button(actions,'Reset defaults',reset).pack(side='left')
+    button(actions,'Save',lambda:close_settings(True),True).pack(side='right')
+    button(actions,'Cancel',close_settings).pack(side='right',padx=6)
+    window.protocol('WM_DELETE_WINDOW',close_settings)
+    window.bind('<Escape>',lambda _:close_settings())
+    window.wait_visibility()
+    window.grab_set()
+    window.fields=fields
+    window.reset=reset
+    window.finish=close_settings
+    return window
+
+
+button(tab,'Customize',customize).pack(side='right',padx=4)
+apply_layout()
+for widget in (root,editor):
+    widget.bind('<Control-comma>',lambda _: (customize(),'break')[1])
+    widget.bind('<Control-b>',lambda _:adjust('sidebar','Left' if prefs['sidebar']=='Hidden' else 'Hidden'))
+    for key,step in [('equal',1),('plus',1),('minus',-1)]:
+        widget.bind('<Control-'+key+'>',lambda _,d=step:adjust('size',max(11,min(24,prefs['size']+d))))
+
+
 files.bind('<<ListboxSelect>>', pick)
 editor.bind('<<Modified>>', changed)
 editor.bind('<KeyRelease>', position)
@@ -1398,6 +1505,36 @@ if '--smoke' in sys.argv:
         save(file)
         assert 'Merhaba' in file.read_text(encoding='utf8')
         assert len(entries)==2
+        settings_file=Path(tmp)/'workbench.json'
+        settings_file.write_text('{"size":false,"sidebar":"Unknown"}')
+        assert preferences.read(settings_file)==preferences.DEFAULT
+        original=text()
+        settings=customize()
+        settings.fields['theme'].set('Midnight')
+        settings.fields['size'].set(18)
+        settings.fields['numbers'].set(False)
+        settings.fields['sidebar'].set('Right')
+        settings.fields['width'].set(280)
+        settings.fields['output'].set(6)
+        assert not gutter.winfo_manager() and str(side.pack_info()['side'])=='right'
+        assert int(log['height'])==6 and prefs['size']==18
+        if os.environ.get('STUDIO_CAPTURE'):
+            settings.update()
+            subprocess.run(['import','-window',str(settings.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-settings.png')],check=True)
+        settings.finish(True)
+        assert preferences.read(settings_file)==prefs and text()==original
+        settings=customize()
+        settings.reset()
+        assert prefs==preferences.DEFAULT
+        settings.finish(False)
+        assert prefs['theme']=='Midnight'
+        if os.environ.get('STUDIO_CAPTURE'):
+            root.update()
+            subprocess.run(['import','-window',str(root.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-midnight.png')],check=True)
+        settings=customize()
+        settings.reset()
+        settings.finish(True)
+        assert preferences.read(settings_file)==preferences.DEFAULT and text()==original
         fold()
         assert not log.winfo_manager()
         fold()
