@@ -40,6 +40,8 @@ jobs:
       - run: blood pkg fetch
       - run: blood test studio
       - run: blood test server
+      - name: Compile Studio for iPhone and iPad simulators
+        run: ./ios/build.sh
       - run: ./build.sh
       - name: Test MCP with the Inbox fixture
         run: npm ci --ignore-scripts --prefix mcp && BLOOD_BIN="$(command -v blood)" npm test --prefix mcp

@@ -2,6 +2,11 @@ namespace studio
 
 fn dispatch(op: i32, input: str) -> str {
     match op {
+        24 => {
+            let .Ok(t) = try std.json.decode<Touch>(input) else { return "" }
+            interact(t)
+        }
+        23 => std.json.encode(mobile_workspace())
         22 => {
             let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
             navigate(args)
