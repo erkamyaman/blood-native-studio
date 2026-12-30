@@ -19,9 +19,9 @@ Blood Native Studio is a desktop editor for building iOS and Android apps with [
 
 ## Download
 
-The video shows the macOS development build. The Mac download is alpha 1. The Windows and Linux downloads are alpha 3.
+The video shows the macOS development build. The Mac download is alpha 1. The Windows and Linux downloads are alpha 4.
 
-[Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.3/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.3/Studio-Linux-x86_64.AppImage)
+[Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.4/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.4/Studio-Linux-x86_64.AppImage)
 
 **Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes the Plasma runtime. For the Mac alpha download, install Blood 0.0.27 in `~/.blood/bin`, Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
 
@@ -32,13 +32,13 @@ To check or test an existing workspace, install Blood 0.0.28 on your PATH. Verif
 ### Windows and Linux quick start
 
 1. Press **Ctrl+N** and choose a parent folder. Give your Plasma starter a lowercase name like `cabinbag`. Existing folders are never replaced.
-2. Open **Design**. Start with **Blank**, add a **Section**, two **Task** controls, **Progress** and **Reset**. Select a layer, edit its caption and press Enter. Drag layers to reorder. **Blood code** shows the generated source and test.
+2. Open **Design**. Start with **Blank**, add a **Section**, two **Task** controls, **Progress** and **Reset**. Select a layer, edit its caption and press Enter. Drag layers to reorder. **Blood code** shows the generated source and test. Choose **Compact** and **Text 200%** to check wrapping. The amber line marks where scrolling starts in the mockup. These approximate previews leave generated code unchanged. Check actual layout on an emulator.
 3. Choose **Try screen** to interact with tasks, buttons and switches in the phone mockup. **Edit screen** resets those interactions. Choose **Use screen** to replace the editor contents after confirmation. Review and save with **Ctrl+S**. Reopen an unchanged generated screen to keep designing. Manual edits start a blank design and stay in the editor until you confirm replacement.
 4. For a new starter, set `BLOOD_NATIVE` to the checkout described below. **Check** and **Test** stage the source and native package in a temporary workspace. **Verify** runs against the project itself.
-5. To view a running Android emulator, install SDK platform-tools, put `adb` on PATH or set `ANDROID_HOME`, then press **Ctrl+D**. Select an emulator and choose **Preview**. This captures the whole screen, including other apps. Interact in the emulator. Use **Pause** or close the window to stop. **Save PNG** saves the full frame. Boot and install apps separately.
+5. To view a running Android emulator, install SDK platform-tools, put `adb` on PATH or set `ANDROID_HOME`, then press **Ctrl+D**. Select an emulator and choose **Preview**. This captures the whole screen, including other apps. Interact in the emulator. Use **Pause** or close the window to stop. **Save PNG** saves the full frame. Boot and install apps separately. **Logcat** reads the last 500 entries across apps on the selected emulator. Filter by severity and text or pause updates. Logs may contain private data.
 6. **Ctrl+K** prepares a request with your selection or current file and the last console output. Review it and copy it to your coding agent. Studio sends nothing automatically.
 
-[Studio guide](https://blood-native.org/guide/studio/) · [Release notes and checksums](https://github.com/erkamyaman/blood-native-studio/releases/tag/v0.1.0-alpha.3)
+[Studio guide](https://blood-native.org/guide/studio/) · [Release notes and checksums](https://github.com/erkamyaman/blood-native-studio/releases/tag/v0.1.0-alpha.4)
 
 ![Studio editing a generated Focus mode screen with an iPhone simulator preview](docs/ios.png)
 
@@ -73,6 +73,7 @@ The preview repeatedly captures the selected simulator or emulator screen. It ca
 |---|---|---|
 | Command palette | ⇧⌘P | Ctrl+Shift+P |
 | Open a file by name | ⌘P | Ctrl+P |
+| Find in file / replace all |  | Ctrl+F / Ctrl+H |
 | Find text in project | ⇧⌘F | Ctrl+Shift+F |
 | Find a declaration | ⇧⌘O | Ctrl+Shift+O |
 

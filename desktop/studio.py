@@ -559,19 +559,25 @@ def designer():
             solid=k in ('Button','Reset') or (k=='Task' and i in checked)
             if k=='Progress':
                 text+=f'  {done} / {total}'
-            if k=='Task':
-                text=('✓   ' if i in checked else '○   ')+text
             a=x+(32 if nested else 20)
             b=w-a
             tag='item'+str(i)
             pad=13 if buttonlike else 4
-            content=canvas.create_text(w/2 if buttonlike else a,y+pad,anchor='n' if buttonlike else 'nw',
+            centered=buttonlike and k!='Task'
+            content=canvas.create_text(w/2 if centered else a+36 if k=='Task' else a,
+                y+pad,anchor='n' if centered else 'nw',
                 text=text or ' ',fill=paper if solid else fg if k=='Task' else tint,
-                width=max(50,b-a-(52 if k=='Switch' else 16)),tags=tag,
+                width=max(50,b-a-(52 if k=='Switch' else 44 if k=='Task' else 16)),tags=tag,
                 font=(sans,-max(11,round(it['size']*ratio*scales[scale]/100)),'normal' if k=='Text' else 'bold'))
             bottom=canvas.bbox(content)[3]+pad
             rect=box(canvas,a,y,b-a,bottom-y,12,tint if solid else '#242631' if buttonlike else '#1b1c22' if nested else '#08090d',tag=tag)
             canvas.tag_lower(rect,content)
+            if k=='Task':
+                cy=(y+bottom)/2
+                if i in checked:
+                    canvas.create_line(a+12,cy,a+17,cy+5,a+25,cy-6,width=2,fill=paper,tags=tag)
+                else:
+                    canvas.create_oval(a+11,cy-7,a+25,cy+7,outline=fg,tags=tag)
             if k=='Switch':
                 cy=(y+bottom)/2
                 box(canvas,b-40,cy-11,40,22,11,tint if i not in checked else line,tag=tag)
@@ -1162,6 +1168,67 @@ def navigator(mode):
     return dialog
 
 
+def find_panel(replacing=False):
+    dialog=tk.Toplevel(root,bg=panel)
+    dialog.title('Find and replace' if replacing else 'Find in file')
+    dialog.transient(root)
+    def field(name):
+        label(dialog,name).pack(anchor='w',padx=12,pady=(8,3))
+        entry=tk.Entry(dialog,width=45,bg=bg,fg=fg,insertbackground=fg,bd=0)
+        entry.pack(fill='x',padx=12,ipady=5)
+        return entry
+    query=field('Find')
+    if editor.tag_ranges('sel'):
+        query.insert(0,editor.get('sel.first','sel.last').split('\n')[0])
+    if replacing:
+        replacement=field('Replace with')
+    exact=tk.BooleanVar(dialog,False)
+    tk.Checkbutton(dialog,text='Match case',variable=exact,bg=panel,fg=fg,selectcolor=bg).pack(anchor='w',padx=10)
+    message=label(dialog,'Enter to find next, Shift+Enter for previous')
+    message.pack(anchor='w',padx=12,pady=6)
+    def search(back=False):
+        needle=query.get()
+        if not needle:
+            return
+        start='sel.first' if back and editor.tag_ranges('sel') else 'insert'
+        count=tk.IntVar(dialog)
+        i=editor.search(needle,start,backwards=back,nocase=not exact.get(),exact=True,count=count)
+        if not i:
+            message.configure(text='No matches')
+            return
+        editor.tag_remove('sel','1.0','end')
+        editor.tag_add('sel',i,f'{i}+{count.get()}c')
+        editor.mark_set('insert','sel.last')
+        editor.see(i)
+        message.configure(text='Line '+i.split('.')[0])
+    def replace_all():
+        if not query.get():
+            return
+        regex=re.compile(re.escape(query.get()),0 if exact.get() else re.I)
+        result,n=regex.subn(lambda _:replacement.get(),text())
+        if n and messagebox.askyesno('Replace all?',f'Replace {n} matches in this file?',parent=dialog):
+            editor.edit_separator()
+            editor.replace('1.0','end-1c',result)
+            editor.edit_separator()
+            message.configure(text=f'Replaced {n} matches')
+        elif not n:
+            message.configure(text='No matches')
+    row=tk.Frame(dialog,bg=panel)
+    row.pack(pady=10)
+    button(row,'Previous',lambda:search(True)).pack(side='left')
+    button(row,'Next',search,True).pack(side='left')
+    if replacing:
+        button(row,'Replace all',replace_all).pack(side='left')
+    dialog.bind('<Return>',lambda _:search())
+    dialog.bind('<Shift-Return>',lambda _:search(True))
+    dialog.bind('<Escape>',lambda _:dialog.destroy())
+    query.selection_range(0,'end')
+    dialog.wait_visibility()
+    dialog.grab_set()
+    query.focus_set()
+    return dialog
+
+
 def action(event, chosen=None):
     try:
         if event == 'commands' or event in navigation:
@@ -1189,17 +1256,8 @@ def action(event, chosen=None):
             prompt()
         elif event=='design':
             designer()
-        elif event=='find':
-            needle = simpledialog.askstring('Find', 'Search this file')
-            if needle:
-                match = editor.search(needle, 'insert', exact=True)
-                if match:
-                    editor.tag_remove('sel', '1.0', 'end')
-                    editor.tag_add('sel', match, match+f' + {len(needle)} chars')
-                    editor.mark_set('insert', 'sel.last')
-                    editor.see(match)
-                else:
-                    status.configure(text='No matches', fg=accent)
+        elif event in ('find','replace'):
+            find_panel(event=='replace')
         else:
             run(event)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -1227,7 +1285,7 @@ files.bind('<<ListboxSelect>>', pick)
 editor.bind('<<Modified>>', changed)
 editor.bind('<KeyRelease>', position)
 editor.bind('<ButtonRelease-1>', position)
-for key, event in [('n','new'), ('d','devices'), ('k','prompt'), ('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find')]:
+for key, event in [('n','new'), ('d','devices'), ('k','prompt'), ('Shift-P','commands'), ('p','files'), ('Shift-F','search'), ('Shift-O','symbols'), ('o','open'), ('s','save'), ('Shift-S','copy'), ('f','find'), ('h','replace')]:
     root.bind('<Control-'+key+'>', lambda _, name=event: action(name))
     editor.bind('<Control-'+key+'>', lambda _, name=event: action(name))
 root.protocol('WM_DELETE_WINDOW', close)
@@ -1248,6 +1306,24 @@ if '--smoke' in sys.argv:
         (src/'package.blood').write_bytes(b'Package { name: "app" }')
         file = src/'main.blood'
         load(core('design','Merhaba 🩸'))
+        panel_test=find_panel(True)
+        fields=[widget for widget in panel_test.winfo_children() if isinstance(widget,tk.Entry)]
+        fields[0].delete(0,'end')
+        fields[0].insert(0,'merhaba')
+        fields[1].insert(0,'Hello')
+        controls=[b for child in panel_test.winfo_children() for b in child.winfo_children() if isinstance(b,tk.Button)]
+        controls[1].invoke()
+        assert editor.get('sel.first','sel.last')=='Merhaba'
+        ask=messagebox.askyesno
+        try:
+            messagebox.askyesno=lambda *args,**kwargs:True
+            controls[2].invoke()
+            assert 'Hello' in text()
+            editor.edit_undo()
+            assert 'Merhaba' in text()
+        finally:
+            messagebox.askyesno=ask
+            panel_test.destroy()
         save(file)
         assert 'Merhaba' in file.read_text(encoding='utf8')
         assert len(entries)==2
