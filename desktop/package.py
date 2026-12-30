@@ -26,4 +26,5 @@ else:
     os.environ['ARCH']='x86_64'
     image=out/'Studio-Linux-x86_64.AppImage'
     run(tool,'--appimage-extract-and-run',app,image)
+    run('xvfb-run','-a',app/'Studio','--smoke')
     run('xvfb-run','-a',image,'--appimage-extract-and-run','--smoke')

@@ -1291,6 +1291,7 @@ for key, event in [('n','new'), ('d','devices'), ('k','prompt'), ('Shift-P','com
 root.protocol('WM_DELETE_WINDOW', close)
 load(ui['screen'])
 if '--smoke' in sys.argv:
+    print('Checking workspace',flush=True)
     root.update()
     with tempfile.TemporaryDirectory() as tmp:
         starter = create_project(Path(tmp),'firstapp')
@@ -1306,19 +1307,23 @@ if '--smoke' in sys.argv:
         (src/'package.blood').write_bytes(b'Package { name: "app" }')
         file = src/'main.blood'
         load(core('design','Merhaba 🩸'))
+        print('Checking panel_test=find_panel(True)',flush=True)
         panel_test=find_panel(True)
         fields=[widget for widget in panel_test.winfo_children() if isinstance(widget,tk.Entry)]
         fields[0].delete(0,'end')
         fields[0].insert(0,'merhaba')
         fields[1].insert(0,'Hello')
         controls=[b for child in panel_test.winfo_children() for b in child.winfo_children() if isinstance(b,tk.Button)]
+        print('Checking controls[1].invoke()',flush=True)
         controls[1].invoke()
         assert editor.get('sel.first','sel.last')=='Merhaba'
         ask=messagebox.askyesno
         try:
             messagebox.askyesno=lambda *args,**kwargs:True
+            print('Checking controls[2].invoke()',flush=True)
             controls[2].invoke()
             assert 'Hello' in text()
+            print('Checking editor.edit_undo()',flush=True)
             editor.edit_undo()
             assert 'Merhaba' in text()
         finally:
@@ -1348,6 +1353,7 @@ if '--smoke' in sys.argv:
         assert logcat_rows(sample_logs,'E','')==[('E',sample_logs[3])]
         assert not logcat_rows(sample_logs,'F','crash')
 
+        print('Checking dialog=designer()',flush=True)
         dialog=designer()
         dialog.edit_layer('add',0)
         dialog.edit_layer('caption',text='Cabin bag')
@@ -1384,6 +1390,7 @@ if '--smoke' in sys.argv:
         if os.environ.get('STUDIO_CAPTURE'):
             dialog.update()
             subprocess.run(['import','-window',str(dialog.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-try.png')],check=True)
+        print('Checking dialog.preview(1,3)',flush=True)
         dialog.preview(1,3)
         assert dialog.overflow and dialog.checked=={2}
         assert generate(dialog.get_items())==source
