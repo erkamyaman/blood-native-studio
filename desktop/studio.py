@@ -1404,7 +1404,16 @@ def customize(_=None):
     window.title('Customize Studio')
     window.transient(root)
     window.resizable(False,False)
-    body=tk.Frame(window,bg=panel,padx=22,pady=18)
+    field_bg='#25262f'
+    theme.configure('Settings.TCombobox',padding=5,arrowsize=12,arrowcolor=muted,
+                    lightcolor=field_bg,darkcolor=field_bg,bordercolor=border)
+    theme.map('Settings.TCombobox',fieldbackground=[('readonly',field_bg)],
+              background=[('readonly',field_bg)],foreground=[('readonly',fg)],
+              selectbackground=[('readonly',field_bg)],selectforeground=[('readonly',fg)],
+              bordercolor=[('focus',accent)])
+    window.option_add('*TCombobox*Listbox.background',field_bg)
+    window.option_add('*TCombobox*Listbox.foreground',fg)
+    body=tk.Frame(window,bg=panel,padx=24,pady=20)
     body.pack(fill='both')
     label(body,'Your workspace',fg,-19,True).grid(row=0,column=0,columnspan=2,sticky='w')
     label(body,'Preview changes here. Save to use them across projects.',muted,-12).grid(
@@ -1413,20 +1422,41 @@ def customize(_=None):
     def preview(*_):
         prefs.update({key:v.get() for key,v in fields.items()})
         apply_layout()
-    for i,(key,name) in enumerate([('theme','Editor theme'),('size','Font size (px)'),
+    picker=tk.Frame(body,bg=panel)
+    picker.grid(row=2,column=0,columnspan=2,sticky='ew',pady=(0,8))
+    fields['theme']=tk.StringVar(window,prefs['theme'])
+    cards={}
+    def update_cards(*_):
+        for name,card in cards.items():
+            card.configure(highlightbackground=preferences.THEMES[name][4]
+                           if fields['theme'].get()==name else border)
+        preview()
+    for i,(name,(surface,ink,_,_,caret)) in enumerate(preferences.THEMES.items()):
+        card=tk.Canvas(picker,width=128,height=64,bg=surface,highlightthickness=2,
+                       highlightcolor=fg,cursor='hand2',takefocus=1)
+        card.grid(row=0,column=i,padx=5 if i==1 else 0)
+        card.create_text(12,16,anchor='w',text=name,font=(sans,-12,'bold'),fill=ink)
+        card.create_text(12,42,anchor='w',text='fn',font=(mono,-13,'bold'),fill=caret)
+        card.create_text(35,42,anchor='w',text='draw()',font=(mono,-13),fill=ink)
+        for event in ('<Button-1>','<Return>','<space>'):
+            card.bind(event,lambda e,n=name:fields['theme'].set(n))
+        cards[name]=card
+    fields['theme'].trace_add('write',update_cards)
+    update_cards()
+    for i,(key,name) in enumerate([('size','Font size (px)'),
                                   ('sidebar','Workspace panel'),('width','Panel width (px)'),
-                                  ('output','Output rows'),('tab_size','Tab width (spaces)')],2):
+                                  ('output','Output rows'),('tab_size','Tab width (spaces)')],3):
         label(body,name,fg,-13).grid(row=i,column=0,sticky='w',pady=7)
         var=(tk.IntVar if isinstance(prefs[key],int) else tk.StringVar)(window,prefs[key])
         fields[key]=var
-        control=ttk.Combobox(body,textvariable=var,state='readonly',width=18,
+        control=ttk.Combobox(body,textvariable=var,state='readonly',width=18,style='Settings.TCombobox',font=(sans,-13),
             values=list(preferences.OPTIONS[key]) if key!='width' else sorted(set([220,236,260,280,320,360,400,prefs[key]])))
         control.grid(row=i,column=1,sticky='ew',padx=(20,0))
         var.trace_add('write',preview)
     for i,(key,name) in enumerate([('numbers','Show line numbers'),('wrap','Wrap long lines'),('folded','Collapse output')],8):
         var=tk.BooleanVar(window,prefs[key])
         fields[key]=var
-        tk.Checkbutton(body,text=name,variable=var,bg=panel,fg=fg,selectcolor=bg,activebackground=panel,
+        tk.Checkbutton(body,text=name,variable=var,bg=panel,fg=fg,selectcolor=bg,activebackground=panel,highlightthickness=1,highlightbackground=panel,highlightcolor=accent,
                        activeforeground=fg,font=(sans,-13)).grid(row=i,column=0,columnspan=2,sticky='w',pady=3)
         var.trace_add('write',preview)
     def reset():
@@ -1533,6 +1563,7 @@ if '--smoke' in sys.argv:
         settings.fields['numbers'].set(False)
         settings.fields['sidebar'].set('Right')
         settings.fields['width'].set(280)
+        settings.fields['wrap'].set(True)
         settings.fields['output'].set(6)
         assert not gutter.winfo_manager() and str(side.pack_info()['side'])=='right'
         assert int(log['height'])==6 and prefs['size']==18
@@ -1551,6 +1582,8 @@ if '--smoke' in sys.argv:
         settings.finish(False)
         assert prefs['theme']=='Midnight'
         if os.environ.get('STUDIO_CAPTURE'):
+            highlight()
+            editor.yview_moveto(0)
             root.update()
             subprocess.run(['import','-window',str(root.winfo_id()),os.environ['STUDIO_CAPTURE'].replace('.png','-midnight.png')],check=True)
         settings=customize()
