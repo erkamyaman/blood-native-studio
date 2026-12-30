@@ -34,7 +34,7 @@ fn workspace(s: Window) -> Vec<Frame> {
         rect("sidebar","window",0.0,29.0,213.0,h-90.0),
         rect("heading","sidebar",18.0,h-124.0,170.0,18.0),
         rect("title","sidebar",18.0,h-151.0,176.0,22.0),
-        rect("files","sidebar",14.0,8.0+extra,194.0,h-182.0-extra),
+        rect("files","sidebar",14.0,169.0+extra,194.0,h-343.0-extra),
         rect("taps","sidebar",13.0,40.0,192.0,28.0),
         rect("devices","sidebar",13.0,7.0,187.0,30.0),
         rect("tab","window",214.0,h-106.0,w-214.0,45.0),
@@ -47,7 +47,9 @@ fn workspace(s: Window) -> Vec<Frame> {
         rect("screen","stage",x,y,width,height),
         rect("strip","window",214.0,30.0+output,center,38.0),
         rect("output","window",214.0,29.0,center,output),
-        rect("footer","window",0.0,0.0,w,28.0)
+        rect("footer","window",0.0,0.0,w,28.0),
+        rect("shortcuts","sidebar",14.0,13.0+extra,185.0,143.0),
+        rect("welcome","window",214.0+(center-480.0)/2.0,69.0+output+(h-176.0-output-230.0)/2.0,480.0,230.0)
     ]
 }
 
@@ -72,14 +74,12 @@ fn commands() -> Vec<Vec<str>> {
         ["brand", "Blood Native Studio", "drop.fill", "brand"],
         ["brand", "", "folder", "open", "Open project"],
         ["brand", "", "plus", "new", "New project"],
-        ["run","MCP", "point.3.connected.trianglepath.dotted", "mcp", "Connect an AI client"],
         ["run","Doctor", "stethoscope", "doctor"],
         ["run","Build", "hammer", "build"],
         ["run","Preview", "iphone", "preview"],
         ["run","", "", "target"],
         ["run","Run", "play.fill", "run"],
         ["file","Design", "paintbrush", "design"],
-        ["file","Ask AI", "sparkles", "assistant"],
         ["file","Save", "square.and.arrow.down", "save"],
         ["file","Check", "checkmark.circle", "check"],
         ["file","Test", "testtube.2", "test"],
@@ -87,4 +87,87 @@ fn commands() -> Vec<Vec<str>> {
         ["console","Console", "terminal", "console"],
         ["stop","Stop", "stop.fill", "stop"]
     ]
+}
+
+@derive(std.Json)
+pub struct Shell {
+    title: str
+    targets: Vec<str>
+    sizes: Vec<i64>
+    colors: Vec<i64>
+    welcome: Vec<str>
+    menus: Vec<Vec<str>>
+    shortcut: Vec<Vec<str>>
+    groups: Vec<str>
+}
+
+fn studio_shell() -> Shell {
+    Shell {
+        title: "Blood Native Studio",
+        targets:["iOS Simulator", "Android"],
+        sizes:[1320, 820, 980, 590],
+        colors:[0x101115, 0x17181E, 0xA3A7B8, 0xFF506A, 0x2A2D36, 0x1D1F27, 0x15161C, 0x432431, 0x7BDFB0],
+        welcome:["Blood Native Studio", "Build a Plasma app", "Create a starter or open a project containing src/package.blood.", "New project", "Open folder…"],
+        groups:["EXPLORER","Source","Configuration","WORKSPACE","Plasma","Blood 0.0.27","UTF-8"],
+        shortcut:[
+            ["Design screen","paintbrush", "design","⇧⌘D"],
+            ["Ask AI","sparkles", "assistant","⇧⌘K"],
+            ["Verify rules","checklist","rule",""],
+            ["Connect MCP","point.3.connected.trianglepath.dotted","mcp",""]
+        ],
+        menus:[
+            ["Studio","Quit Studio","terminate:","q"],
+            ["File","New Plasma App…","newApp:","n"],
+            ["File","Open…","openFolder:","o"],
+            ["File","Save","saveFile:","s"],
+            ["File","Run","launch:","r"],
+            ["Edit","Undo","undo:","z"],
+            ["Edit","Redo","redo:","Z"],
+            ["Edit","Cut","cut:","x"],
+            ["Edit","Copy","copy:","c"],
+            ["Edit","Paste","paste:","v"],
+            ["Edit","Select All","selectAll:","a"],
+            ["Edit","Find","performFindPanelAction:","f"],
+            ["View","Toggle Console","toggleConsole:","j"],
+            ["View","Toggle Preview","togglePreview:","P"],
+            ["Studio Tools","Design Screen…","designScreen","D"],
+            ["Studio Tools","Create or Open Verify Rule…","editRule",""],
+            ["Studio Tools","Verify on Save","toggleVerify:",""],
+            ["Studio Tools","Verify and Run on Save","toggleRun:",""],
+            ["Studio Tools","Verify Structure Only","checkTree",""],
+            ["Studio Tools","Ask AI About This File…","ask","K"],
+            ["Studio Tools","Copy OpenCode v2 MCP Configuration","copyOpenCode",""],
+            ["Studio Tools","Copy Claude Desktop MCP Configuration","copyMCP",""],
+            ["Studio Tools","Copy Codex MCP Configuration","copyCodex",""]
+        ]
+    }
+}
+
+fn shell_transition(input: str) -> str {
+    let .Ok(fields) = try std.json.decode<Vec<str>>(input) else { return "" }
+    if fields.len() != 3 { return "" }
+    let action = fields[0]
+    let mode = fields[1]
+    let condition = fields[2]
+    match action {
+        "verify" | "run" => if action == mode { "off" } else { action.clone() }
+        "saved" => {
+            if mode != "run" && mode != "verify" { return "idle" }
+            if condition == "busy" { return "busy" }
+            if condition == "edited" { mode.clone() } else { "idle" }
+        }
+        "verified" => if mode == "run" && condition == "unchanged" { "launch" } else { "skip" }
+        "target" => if condition == "hidden" { "keep" } else if mode == "paused" { "hide" } else { "resume" }
+        _ => ""
+    }
+}
+
+test "on-save verification never launches modified, stale or busy work" {
+    assert shell_transition(r#"["run","verify",""]"#) == "run"
+    assert shell_transition(r#"["run","run",""]"#) == "off"
+    assert shell_transition(r#"["saved","run","busy"]"#) == "busy"
+    assert shell_transition(r#"["saved","run","clean"]"#) == "idle"
+    assert shell_transition(r#"["verified","run","edited"]"#) == "skip"
+    assert shell_transition(r#"["verified","run","unchanged"]"#) == "launch"
+    assert shell_transition(r#"["target","paused","visible"]"#) == "hide"
 }

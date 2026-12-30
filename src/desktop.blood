@@ -19,15 +19,24 @@ pub struct Desktop {
     panel: str
     foreground: str
     accent: str
+    muted: str
+    focus: str
+    border: str
+    sidebar: Vec<Vec<str>>
     actions: Vec<Vec<str>>
+    form: Vec<Element>
+    palette: Vec<str>
     screen: str
 }
 
 fn desktop() -> Desktop {
     Desktop {
-        title:"Blood Native Studio", width:1100, height:760,
+        title:"Blood Native Studio", width:1260, height:800,
         background:"#101114", panel:"#191a1f", foreground:"#f5f5f8", accent:"#ff5369",
-        actions:[["Open file","open"],["Save","save"],["Design","design"],["Check","check"],["Test","test"],["Verify","verify"]],
+        muted:"#a3a7b8", focus:"#32212b", border:"#303139",
+        sidebar:[["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"]],
+        actions:[["Save","save"],["Design","design"],["Check","check"],["Test","test"],["Verify","verify"]],
+        form:starter(), palette:["#ff5369","#73d9b7","#91b8ff"],
         screen:design(starter())
     }
 }
@@ -35,15 +44,26 @@ fn desktop() -> Desktop {
 fn desktop_event(event: str, args: Vec<str>) -> str {
     match event {
         "window" => std.json.encode(desktop())
+        "project" => project(args)
         "save" => dispatch(6,std.json.encode(args))
         "highlight" => {
             if args.len() != 1 { return "" }
             dispatch(3,args[0])
         }
         "design" => {
-            if args.len() != 1 { return "" }
             let controls = starter()
-            controls[0].caption = args[0].clone()
+            let count = controls.len()
+            if args.len() == 1 {
+                controls[0].caption = args[0].clone()
+            } else if args.len() == count + 1 {
+                for i in 0..count { controls[i].caption = args[i].clone() }
+                controls[count-1].tint = match args[count] {
+                    "0" => 0
+                    "1" => 1
+                    "2" => 2
+                    _ => return ""
+                }
+            } else { return "" }
             design(controls)
         }
         "check" | "test" | "verify" => {
@@ -79,4 +99,14 @@ test "desktop protects concurrent edits and escapes generated titles" {
     assert desktop_event("design",["My \"screen\""]).contains("My \\\"screen\\\"")
     assert desktop_event("verify",["my app","none"]).contains("--structure")
     assert !desktop_event("verify",["my app","rules"]).contains("--structure")
+}
+
+test "designer edits the complete starter and rejects unknown swatches" {
+    let result = desktop_event("design",["Work","People","Calls","Family","Continue","1"])
+    assert result.contains("Family")
+    assert result.contains("Continue")
+    assert result.contains("0x73D9B7")
+    assert result.contains("screen controls")
+    assert desktop_event("design",["Work","People","Calls","Family","Continue","4"]) == ""
+    assert desktop_event("project",["src/package.blood","src/.secret.blood"]) == "[\"src/package.blood\"]"
 }

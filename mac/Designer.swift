@@ -2,14 +2,14 @@ import AppKit
 
 private let tones = [0xFF5369, 0x73D9B7, 0x91B8FF, 0xF5F5F8, 0xABB1C1]
 
-private enum Kind: String, CaseIterable, Encodable {
+private enum Kind: String, CaseIterable, Codable {
   case title = "Title"
   case text = "Text"
   case toggle = "Switch"
   case button = "Button"
 }
 
-private struct Element: Encodable {
+private struct Element: Codable {
   let kind: Kind
   var caption: String
   var size: Int
@@ -24,11 +24,19 @@ private struct Element: Encodable {
 }
 
 final class Designer: NSObject, NSTextFieldDelegate {
-  private static let starter = [
-    Element(.title, "Focus mode"), Element(.text, "Choose what gets through."),
-    Element(.toggle, "Allow calls"), Element(.toggle, "Allow reminders"),
-    Element(.button, "Try a tap"),
-  ]
+  private struct Composition: Codable {
+    let items: [Element]
+    let selected: Int
+  }
+  private struct Edit: Encodable {
+    let state: Composition
+    let action: String
+    let index: Int
+    let text: String
+    let size, tint: Int
+  }
+  private static let initial: Composition = try! Blood.starter.decode([String]())
+  private static var starter: [Element] { initial.items }
 
   static func starterSource() -> String { source(starter) }
 
@@ -40,8 +48,9 @@ final class Designer: NSObject, NSTextFieldDelegate {
     (try? Blood.design.string(items)) ?? ""
   }
 
-  private var items = starter
-  private var selected = 0
+  private var state = initial
+  private var items: [Element] { state.items }
+  private var selected: Int { state.selected }
   private let panel = NSPanel(
     contentRect: NSRect(x: 0, y: 0, width: 714, height: 516),
     styleMask: [.titled], backing: .buffered, defer: false)
@@ -160,35 +169,19 @@ final class Designer: NSObject, NSTextFieldDelegate {
     if hasButton { place(label("Taps  0", 14, .white), in: components, 24, y - 22, 160, 22) }
     components.scrollToVisible(highlight)
   }
-  @objc private func selectItem(_ sender: NSControl) {
-    selected = sender.tag
-    render()
+  private func send(_ action: String, _ index: Int = 0) {
+    let edit = Edit(state: state, action: action, index: index, text: caption.stringValue,
+                    size: Int(size.titleOfSelectedItem ?? "") ?? 16, tint: tint.indexOfSelectedItem)
+    guard let next: Composition = try? Blood.compose.decode(edit), next.items.indices.contains(next.selected)
+    else { NSSound.beep(); return }
+    state = next
+    render(action != "caption" && action != "style")
   }
-  @objc private func add(_ sender: NSButton) {
-    items.append(Element(Kind.allCases[sender.tag]))
-    selected = items.count - 1
-    render()
-  }
-  @objc private func arrange(_ sender: NSButton) {
-    if sender === remove {
-      items.remove(at: selected)
-      selected = min(items.count - 1, selected)
-    } else {
-      let next = selected + (sender === up ? -1 : 1)
-      items.swapAt(selected, next)
-      selected = next
-    }
-    render()
-  }
-  func controlTextDidChange(_ obj: Notification) {
-    items[selected].caption = caption.stringValue
-    render(false)
-  }
-  @objc private func style() {
-    items[selected].size = Int(size.titleOfSelectedItem ?? "") ?? 16
-    items[selected].tint = tint.indexOfSelectedItem
-    render(false)
-  }
+  @objc private func selectItem(_ sender: NSControl) { send("select", sender.tag) }
+  @objc private func add(_ sender: NSButton) { send("add", sender.tag) }
+  @objc private func arrange(_ sender: NSButton) { send("arrange", sender.tag) }
+  func controlTextDidChange(_ obj: Notification) { send("caption") }
+  @objc private func style() { send("style") }
   @objc private func cancelDesign() { NSApp.stopModal(withCode: .cancel) }
   @objc private func useDesign() { NSApp.stopModal(withCode: .OK) }
 }

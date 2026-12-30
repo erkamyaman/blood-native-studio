@@ -17,6 +17,13 @@ fn dispatch(op: i32, input: str) -> str {
             let .Ok(results) = try std.json.decode<Vec<Report>>(input) else { return "" }
             describe(results)
         }
+        11 => std.json.encode(Composition { items:starter(), selected:0 })
+        12 => {
+            let .Ok(edit) = try std.json.decode<Edit>(input) else { return "" }
+            compose(edit)
+        }
+        20 => std.json.encode(studio_shell())
+        21 => shell_transition(input)
         9 => std.json.encode(commands())
         10 => {
             let .Ok(fields) = try std.json.decode<Vec<str>>(input) else { return "" }

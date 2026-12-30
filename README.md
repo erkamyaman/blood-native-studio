@@ -15,13 +15,25 @@
 <a href="#try-it"><img src="assets/badges/status.svg" alt="Early alpha"></a>
 </p>
 
-Studio is a macOS editor for [Blood Native Plasma](https://github.com/erkamyaman/blood-native). Build a screen visually, edit the generated Blood code and see the running app beside it. Blood runs the editor core and MCP server. Swift connects them to macOS through AppKit.
+Blood Native Studio is a desktop editor for building iOS and Android apps with [Plasma](https://github.com/erkamyaman/blood-native). Blood defines the workspace, generates screens and runs the MCP server.
+
+## Download
+
+[Mac · Apple silicon](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-macOS-arm64.zip) · [Windows · x64](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Windows-x64.zip) · [Linux · x86_64 AppImage](https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/Studio-Linux-x86_64.AppImage)
+
+**Mac** requires macOS 15 or later. Unzip and move Studio to Applications. The download includes Blood 0.0.27 and the Plasma runtime. Install Node 24, Python 3 and the platform tools below. The app is ad hoc signed and has no Apple notarization. You can also build from source.
+
+**Windows and Linux** have an early editor. Extract the entire Windows ZIP and run `Studio.exe`. On Linux run `chmod +x Studio-Linux-x86_64.AppImage` and open it. The AppImage was tested on Ubuntu 24.04 using `--appimage-extract-and-run`. Compatibility with older distributions varies.
+
+To check or test an existing workspace, install Blood 0.0.27 on your PATH. Verify needs Node 24 and `BLOOD_NATIVE` pointing to your Blood Native checkout. Only run projects you trust. Live device previews, on-save automation and the bundled MCP server currently require the Mac app.
+
+[Studio guide](https://blood-native.org/guide/studio/) · [Release notes and checksums](https://github.com/erkamyaman/blood-native-studio/releases/tag/v0.1.0-alpha.1)
 
 ![Studio editing a generated Focus mode screen with an iPhone simulator preview](docs/ios.png)
 
 ## Try it
 
-Use an Apple Silicon Mac with Xcode, a simulator runtime, [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Python 3 and Node.js 24. Studio uses a local Blood Native checkout. From this repository, run the following if you don't already have that checkout.
+To build the Mac app from source, use an Apple Silicon Mac with Xcode, a simulator runtime, [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Python 3 and Node.js 24. Studio uses a local Blood Native checkout. From this repository, run the following if you don't already have that checkout.
 
 ```sh
 git clone https://github.com/erkamyaman/blood-native.git ../blood-native
@@ -78,7 +90,7 @@ Verify searches a bounded set of interactions in Blood's iOS and Android test en
 
 Select code and press ⇧⌘K. Studio prepares a request with the selection or current file and the Verify summary or recent output. Review it, remove sensitive data and **Copy Request** for another client, or **Send** using an installed, signed-in Codex CLI or Claude Code. The CLI runs in a temporary directory. Your provider may charge for use. Studio shows the answer in Output and leaves edits to you.
 
-Studio bundles a local MCP server written in Blood. Open a trusted project and click **MCP**. Pick Codex, Claude Desktop or OpenCode v2. Start with **Project only**. Copy the settings into your client configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
+Studio bundles a local MCP server written in Blood. Open a trusted project and click **Connect MCP** in the sidebar. Pick Codex, Claude Desktop or OpenCode v2. Start with **Project only**. Copy the settings into your client configuration. Reconnect the client. The copied settings pin one project and include absolute paths. Keep them private. Copy fresh settings when switching projects.
 
 | Tool | Result |
 | --- | --- |
@@ -100,6 +112,8 @@ Only use a dedicated test device. Captures include the whole display and can inc
 Try asking “Run verify_ui on both platforms. Show the shortest failure you found and explain which state change caused it.” The server uses standard input and output. It exposes no arbitrary shell or file editing tool. Verify and Test execute project code, so only connect trusted projects. MCP clients may forward source and results to their provider.
 
 ## Development
+
+The [desktop model](src/desktop.blood) also builds as a standalone Blood executable. Windows and Linux use a [Python/Tk host](desktop/studio.py) for native windows, editing and process I/O. See [desktop packaging](.github/workflows/desktop.yml) for the toolchain and smoke tests. The Mac archive is built with [mac-release.sh](desktop/mac-release.sh) using the pinned checkout and verified compiler archive.
 
 Blood defines the [workspace layout and toolbar](src/workspace.blood), [syntax highlighting](src/editor.blood), [project handling](src/project.blood), [screen generator](src/designer.blood), [commands](src/main.blood) and [Verify summaries](src/verify.blood). The [Blood entry point](launch/start.blood) starts a Swift host that binds the workspace to AppKit, handles native text editing, runs processes and streams device frames. The host calls the compiled Blood core in process.
 

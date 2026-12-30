@@ -9,6 +9,23 @@ struct Tasks {
   let resources = Bundle.main.resourceURL!
   let paths: [String]
   init() throws {
+    let fm = FileManager.default
+    let kit = resources.appendingPathComponent("runtime")
+    if fm.fileExists(atPath: kit.appendingPathComponent("standalone/plasma").path) {
+      let nvm = fm.homeDirectoryForCurrentUser.appendingPathComponent(".nvm/versions/node")
+      let versions = (try? fm.contentsOfDirectory(atPath: nvm.path)) ?? []
+      let env = ProcessInfo.processInfo.environment
+      let nodes = (env["PATH"] ?? "").split(separator: ":").filter { $0.hasPrefix("/") }.map { String($0) + "/node" }
+      let installed = versions.filter { $0.hasPrefix("v24.") }.sorted {
+        $0.compare($1, options: .numeric) == .orderedDescending
+      }.map { nvm.path + "/" + $0 + "/bin/node" }
+      let candidates = nodes + installed + ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
+      guard let node = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) else {
+        throw NSError(domain: "Studio", code: 1, userInfo: [NSLocalizedDescriptionKey: "Install Node.js 24 and reopen Studio."])
+      }
+      paths = [kit.path, resources.appendingPathComponent("compiler/blood").path, node]
+      return
+    }
     paths = try String(contentsOf: resources.appendingPathComponent("paths"), encoding: .utf8)
       .components(separatedBy: "\n")
     guard paths.count >= 3, paths.prefix(3).allSatisfy({ $0.hasPrefix("/") }) else {

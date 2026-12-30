@@ -1,40 +1,20 @@
 import AppKit
 
 extension Studio {
-  func installAIMenu() {
-    let menu = NSMenu(title: "Studio Tools")
-    NSApp.mainMenu?.addItem(withTitle: "Studio Tools", action: nil, keyEquivalent: "").submenu =
-      menu
-    for (title, action, key) in [
-      ("Design Screen…", #selector(designScreen), "D"),
-      ("Create or Open Verify Rule…", #selector(editRule), ""),
-      ("Verify on Save", #selector(toggleVerify(_:)), ""),
-      ("Verify and Run on Save", #selector(toggleRun(_:)), ""),
-      ("Verify Structure Only", #selector(checkTree), ""),
-      ("Ask AI About This File…", #selector(ask), "K"),
-      ("Copy OpenCode v2 MCP Configuration", #selector(copyOpenCode), ""),
-      ("Copy Claude Desktop MCP Configuration", #selector(copyMCP), ""),
-      ("Copy Codex MCP Configuration", #selector(copyCodex), ""),
-    ] {
-      menu.addItem(withTitle: title, action: action, keyEquivalent: key).target = self
-    }
-  }
   @objc func toggleVerify(_ sender: NSMenuItem) {
-    verifyOnSave.toggle()
-    runOnSave = false
+    saveMode = transition("verify", saveMode)
     updateSaveMenu()
   }
   @objc func toggleRun(_ sender: NSMenuItem) {
-    runOnSave.toggle()
-    verifyOnSave = false
+    saveMode = transition("run", saveMode)
     updateSaveMenu()
   }
   func updateSaveMenu() {
     for item in NSApp.mainMenu?.items.first(where: { $0.submenu?.title == "Studio Tools" })?
       .submenu?.items ?? []
     {
-      if item.action == #selector(toggleRun(_:)) { item.state = runOnSave ? .on : .off }
-      if item.action == #selector(toggleVerify(_:)) { item.state = verifyOnSave ? .on : .off }
+      if item.action == #selector(toggleRun(_:)) { item.state = saveMode == "run" ? .on : .off }
+      if item.action == #selector(toggleVerify(_:)) { item.state = saveMode == "verify" ? .on : .off }
     }
   }
   @objc func designScreen() { showDesigner() }

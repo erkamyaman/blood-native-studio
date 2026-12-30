@@ -5,10 +5,10 @@ func ink(_ hex: Int) -> NSColor {
     srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255,
     blue: CGFloat(hex & 255) / 255, alpha: 1)
 }
-let base = ink(0x101114)
-let studioPanel = ink(0x191a1f)
-let dim = ink(0x989aa7)
-let red = ink(0xff4860)
+let base = ink(chrome.colors[0])
+let studioPanel = ink(chrome.colors[1])
+let dim = ink(chrome.colors[2])
+let red = ink(chrome.colors[3])
 let mono = NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
 func label(_ s: String, _ size: CGFloat = 12, _ color: NSColor = dim) -> NSTextField {
   let v = NSTextField(labelWithString: s)
@@ -80,7 +80,7 @@ final class Gutter: NSRulerView {
 
 final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindowDelegate {
   let window = NSWindow(
-    contentRect: NSRect(x: 0, y: 0, width: 1320, height: 820),
+    contentRect: NSRect(x: 0, y: 0, width: chrome.sizes[0], height: chrome.sizes[1]),
     styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
   let picture = DeviceInputView(), preview = DeviceStage(), shell = DeviceShell()
   let previewTitle = label("Connecting", 12)
@@ -106,8 +106,8 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   var root: URL?, file: URL?, saved = "", urls: [URL] = []
   var running: Process?
   var dirty: Bool { editor.string != saved }
-  var verifyOnSave = false
-  var runOnSave = false
+  var saveMode = "off"
+  lazy var welcome = welcomePanel()
   var smoke = [String]()
   var capture: String?
   static func main() {
@@ -138,22 +138,23 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     if name.isEmpty { b.imagePosition = .imageOnly }
     b.toolTip = name.isEmpty ? action.capitalized : name
     b.font = .systemFont(ofSize: 12, weight: .medium)
+    if action != "run" && action != "select" { b.showsBorderOnlyWhileMouseInside = true }
     return b
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.appearance = NSAppearance(named: .darkAqua)
     window.contentView = canvas
-    window.title = "Blood Native Studio"
-    window.minSize = NSSize(width: 980, height: 590)
+    window.title = chrome.title
+    window.minSize = NSSize(width: chrome.sizes[2], height: chrome.sizes[3])
     window.delegate = self
     window.isReleasedWhenClosed = false
-    fill(canvas, ink(0x303139))
+    fill(canvas, ink(chrome.colors[4]))
     fill(sidebar, studioPanel)
     let logo = NSImageView(
       image: NSImage(systemSymbolName: "drop.fill", accessibilityDescription: nil)!)
     logo.contentTintColor = red
     logo.symbolConfiguration = .init(pointSize: 21, weight: .bold)
-    target.addItems(withTitles: ["iOS Simulator", "Android"])
+    target.addItems(withTitles: chrome.targets)
     target.target = self
     target.action = #selector(changeTarget)
     androidSerial.addItem(withTitle: "Auto select")
@@ -183,14 +184,14 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     picture.onError = { [weak self] message in self?.log.string += "\n" + message }
     status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     strip = toolbar(controlsIn("console") + [status, problems], controlsIn("stop"))
-    bottom = toolbar([label("●  Plasma", 12, red), label("Blood 0.0.27")], [cursor, label("UTF-8")])
+    bottom = toolbar([label("●  " + chrome.groups[4], 12, red), label(chrome.groups[5])], [cursor, label(chrome.groups[6])])
     bottom.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
     for (bar, inset) in [(top, 15.0), (tab, 8.0), (strip, 5.0)] {
       bar.edgeInsets = NSEdgeInsets(top: inset, left: 14, bottom: inset, right: 14)
     }
     for v in [top, strip, tab, bottom] { fill(v, studioPanel) }
-    fill(top, ink(0x20222b))
-    fill(bottom, ink(0x16181e))
+    fill(top, ink(chrome.colors[5]))
+    fill(bottom, ink(chrome.colors[6]))
     preview.clipsToBounds = true
     preview.isHidden = true
     picture.imageScaling = .scaleProportionallyUpOrDown
@@ -222,6 +223,12 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     log.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
     log.string = "Open a folder containing src/package.blood or create a new Plasma app."
     editor.isEditable = false
+    editor.selectedTextAttributes = [.backgroundColor: ink(0x493044), .foregroundColor: NSColor.white]
+    editor.defaultParagraphStyle = {
+      let style = NSMutableParagraphStyle()
+      style.lineSpacing = 3
+      return style
+    }()
     editor.allowsUndo = true
     editor.delegate = self
     editor.usesFindBar = true
@@ -231,7 +238,8 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     edit.verticalRulerView = ruler
     edit.hasVerticalRuler = true
     edit.rulersVisible = true
-    let heading = label("Project", 12)
+    let heading = label(chrome.groups[0], 10)
+    let shortcuts = shortcutsPanel()
     canvas.resize = { [unowned self] in
       struct Window: Encodable {
         let width, height, aspect: CGFloat
@@ -246,7 +254,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
         "title": title, "files": scroll, "taps": picture.inputToggle, "devices": devices,
         "tab": tab, "editor": edit, "stage": preview, "platform": previewTitle,
         "pause": pausePreview, "close": closePreview, "bezel": shell, "screen": picture,
-        "strip": strip, "output": console, "footer": bottom
+        "strip": strip, "output": console, "footer": bottom, "shortcuts": shortcuts, "welcome": welcome
       ]
       let input = Window(width: canvas.bounds.width, height: canvas.bounds.height,
                          aspect: picture.image.map { $0.size.width / max(1, $0.size.height) } ?? 0.46,
@@ -259,33 +267,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       picture.layer?.cornerRadius = min(picture.bounds.width, picture.bounds.height) * 0.095
       console.isHidden = collapsed
     }
-    let menu = NSMenu()
-    for (name, items) in [
-      ("Studio", [("Quit Studio", "terminate:", "q")]),
-      (
-        "File",
-        [("Open…", "openFolder:", "o"), ("Save", "saveFile:", "s"), ("Run", "launch:", "r")]
-      ),
-      (
-        "Edit",
-        [
-          ("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("Cut", "cut:", "x"),
-          ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a"),
-          ("Find", "performFindPanelAction:", "f"),
-        ]
-      ),
-    ] {
-      let list = NSMenu(title: name)
-      menu.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = list
-      for (item, selector, key) in items {
-        let entry = list.addItem(
-          withTitle: item, action: NSSelectorFromString(selector), keyEquivalent: key)
-        if name == "File" { entry.target = self }
-        if key == "f" { entry.tag = Int(NSFindPanelAction.showFindPanel.rawValue) }
-      }
-    }
-    NSApp.mainMenu = menu
-    installAIMenu()
+    installMenus()
     window.center()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
@@ -344,12 +326,12 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   @objc func saveFile(_ sender: Any) {
 
     let edited = dirty
-    if save() && (verifyOnSave || runOnSave) && edited {
-      if running == nil {
-        start("verify", launchAfterCheck: runOnSave)
-      } else {
-        status.stringValue = "Saved. Task busy, verify manually."
-      }
+    guard save() else { return }
+    switch transition("saved", saveMode, edited ? (running == nil ? "edited" : "busy") : "clean") {
+    case "run": start("verify", launchAfterCheck: true)
+    case "verify": start("verify")
+    case "busy": status.stringValue = "Saved. Task busy, verify manually."
+    default: status.stringValue = "Saved"
     }
   }
   @objc func launch(_ sender: Any) { start("run") }
@@ -401,10 +383,10 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     hidePreview()
     problems.isHidden = true
     if dir != root {
-      verifyOnSave = false
-      runOnSave = false
+      saveMode = "off"
       updateSaveMenu()
     }
+    welcome.isHidden = true
     root = dir
     urls = list
     title.stringValue = dir.lastPathComponent
@@ -412,9 +394,16 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       UserDefaults.standard.set(dir, forKey: "project")
     }
     files.views.forEach { $0.removeFromSuperview() }
-    files.addArrangedSubview(label("  ▾   src", 13, .white))
+    files.addArrangedSubview(label("  " + chrome.groups[1], 12))
+    var shownConfig = false
     for (i, url) in list.enumerated() {
       let source = url.pathExtension == "blood"
+      if !source && !shownConfig {
+        let heading = label("  " + chrome.groups[2], 12)
+        heading.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        files.addArrangedSubview(heading)
+        shownConfig = true
+      }
       let name =
         source ? "   " + String(url.path.dropFirst(src.path.count + 1)) : url.lastPathComponent
       let b = button(name, source ? "chevron.left.forwardslash.chevron.right" : "doc", "select")
@@ -446,7 +435,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       for case let b as NSButton in files.views {
         let active = urls[b.tag] == url
         b.contentTintColor = active ? .white : ink(0xb4b8c6)
-        b.layer?.backgroundColor = active ? ink(0x533040).cgColor : nil
+        b.layer?.backgroundColor = active ? ink(chrome.colors[7]).cgColor : nil
       }
       update()
     } catch { log.string = error.localizedDescription }
@@ -501,7 +490,8 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     let action = b.identifier!.rawValue
     switch action {
     case "mcp": connectClient()
-    case "console": collapsed.toggle(); canvas.needsLayout = true
+    case "console": toggleConsole(b)
+    case "rule": editRule()
     case "preview": showPreview()
     case "pause": if previewPaused { showPreview() } else { pause() }
     case "hide": hidePreview()
@@ -563,7 +553,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
           self.target.isEnabled = true
           self.androidSerial.isEnabled = true
           let ok = task.terminationStatus == 0
-          self.status.textColor = ok ? ink(0x7bdfb0) : red
+          self.status.textColor = ok ? ink(chrome.colors[8]) : red
           self.status.stringValue =
             action.capitalized + (ok ? " succeeded" : " failed (\(task.terminationStatus))")
           var regression = false
@@ -589,7 +579,8 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
           }
           if !ok { self.refreshProblems(regression) }
           if launchAfterCheck && ok {
-            if self.file == checkedFile && !self.dirty && self.saved == checkedText {
+            let unchanged = self.file == checkedFile && !self.dirty && self.saved == checkedText
+            if self.transition("verified", "run", unchanged ? "unchanged" : "edited") == "launch" {
               self.start("run")
             } else {
               self.status.stringValue = "Edited during verification. Run skipped."
@@ -665,8 +656,10 @@ extension Studio {
     devices.isHidden = platform != "android"
     if sender === target && !devices.isHidden { refreshDevices() }
     canvas.needsLayout = true
-    if !preview.isHidden {
-      if previewPaused { hidePreview() } else { showPreview() }
+    switch transition("target", previewPaused ? "paused" : "playing", preview.isHidden ? "hidden" : "visible") {
+    case "hide": hidePreview()
+    case "resume": showPreview()
+    default: break
     }
   }
 
@@ -724,7 +717,7 @@ extension Studio {
         }
         self.picture.image = NSImage(cgImage: image, size: .zero)
         self.picture.bind(serial: self.frames.androidSerial, pixelSize: self.frames.pixelSize)
-        self.previewTitle.textColor = ink(0x7bdfb0)
+        self.previewTitle.textColor = ink(chrome.colors[8])
         self.previewTitle.stringValue =
           self.platform == "ios" ? "●  iOS Simulator" : "●  Android emulator"
         if self.capture != nil {

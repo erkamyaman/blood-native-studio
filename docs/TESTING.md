@@ -29,7 +29,7 @@ GitHub Actions builds on macOS and checks the command planner, generated screen 
 
 ## Release boundary
 
-Publish the source tree only. Include the [MIT license](../LICENSE) and artwork notices. Exclude dist, node_modules, SDK archives, private config, user projects and machine-specific paths. A distributable macOS build still needs relocatable dependencies, signing and notarization.
+Publish the portable archives. Never upload the developer build with local tool paths. Include the [MIT license](../LICENSE) and artwork notices. Exclude dist, node_modules, SDK archives, private config, user projects and machine-specific paths. A distributable macOS build still needs relocatable dependencies, signing and notarization.
 
 ## Next comparisons
 
@@ -45,4 +45,4 @@ The Android starter counter advanced from zero to one through adb, then to two u
 
 ## Device MCP
 
-Use the MCP button to select a dedicated Android emulator with an open Plasma app. Ask for `device_screen`, then `device_tap` at a visible button. Compare the returned PNG with the first frame. Switch away and confirm a new screen request fails. Project-only settings must omit both device tools.
+Use Connect MCP in the sidebar to select a dedicated Android emulator with an open Plasma app. Ask for `device_screen`, then `device_tap` at a visible button. Compare the returned PNG with the first frame. Switch away and confirm a new screen request fails. Project-only settings must omit both device tools.
