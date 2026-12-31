@@ -62,6 +62,8 @@ struct ToolTests {
     precondition(report.contains("wait 250 → tap open"))
     precondition(report.contains("Android   ·   condition never reached"))
     precondition(Verification.parse("Failed to compile") == nil)
+    let compact = "$ verify {project}\n" + #"{"results":[{"platform":"Ios","status":"limited","checked":0}],"output":null}"#
+    precondition(Verification.parse(compact)?.summary.contains("search limit reached") == true)
     let points = SourceProblem.scan(
       "at src/main.blood:2:3\n --> src/main.blood:2:3\nsrc/../hidden.blood:2")
     precondition(points == [SourceProblem(path: "src/main.blood", line: 2, column: 3)])

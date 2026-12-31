@@ -15,7 +15,7 @@
 <a href="#try-it"><img src="assets/badges/status.svg" alt="Early alpha"></a>
 </p>
 
-Blood Native Studio is a desktop editor for building iOS and Android apps with [Plasma](https://github.com/erkamyaman/blood-native). Blood defines the workspace, generates screens and runs the MCP server.
+Blood Native Studio is a desktop editor for building iOS and Android apps with [Plasma](https://github.com/erkamyaman/blood-native). Blood runs the editor core and MCP server. The macOS app uses Swift to connect that core to AppKit.
 
 ## Download
 
@@ -117,7 +117,7 @@ Try asking “Run verify_ui on both platforms. Show the shortest failure you fou
 
 The [desktop model](src/desktop.blood) also builds as a standalone Blood executable. Windows and Linux use a [Python/Tk host](desktop/studio.py) for native windows, editing and process I/O. See [desktop packaging](.github/workflows/desktop.yml) for the toolchain and smoke tests. The Mac archive is built with [mac-release.sh](desktop/mac-release.sh) using the pinned checkout and the installed Blood compiler.
 
-Blood defines the [workspace layout and toolbar](src/workspace.blood), [syntax highlighting](src/editor.blood), [project handling](src/project.blood), [screen generator](src/designer.blood), [commands](src/main.blood) and [Verify summaries](src/verify.blood). The [Blood entry point](launch/start.blood) starts a Swift host that binds the workspace to AppKit, handles native text editing, runs processes and streams device frames. The host calls the compiled Blood core in process.
+Blood defines the [workspace layout and toolbar](src/workspace.blood), [syntax highlighting](src/editor.blood), [project handling](src/project.blood), [screen generator](src/designer.blood), [commands](src/main.blood), [source diagnostics](src/diagnostics.blood), [assistant requests and CLI arguments](src/assistant.blood) and [Verify result parsing](src/verify.blood). The [Blood entry point](launch/start.blood) starts a Swift host that binds the workspace to AppKit, handles native text editing, runs processes and streams device frames. The host calls the compiled Blood core in process.
 
 The [MCP server](server/main.blood) uses Blood’s MCP and stdio packages. Node.js is still needed for the Blood Native CLI and the independent MCP client tests. If upgrading from the JavaScript server, copy a fresh configuration in Studio.
 
