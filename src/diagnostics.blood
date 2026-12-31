@@ -25,15 +25,19 @@ fn source_locations(bytes: [u8]) -> Vec<Location> {
             let prev = bytes[start-1]
             if prev > 32 && prev != 40 && prev != 47 { continue }
         }
+        // Skip a rejected run once. A hidden or empty segment invalidates
+        // every earlier prefix, but a later src/ may still start a valid path.
         let end = start+4
         while end < bytes.len() {
             let b = bytes[end]
             if !word(b) && b != 46 && b != 47 && b != 45 && b < 128 { break }
+            if (b == 46 || b == 47) && bytes[end-1] == 47 { break }
             end += 1
         }
+        i = end
         if end == bytes.len() || bytes[end] != 58 { continue }
         let path = std.text.from_utf8_lossy(bytes[start..end])
-        if !path.ends_with(".blood") || path.contains("/.") || path.contains("//") { continue }
+        if !path.ends_with(".blood") { continue }
         i = end+1
         let number = i
         while i < bytes.len() && digit(bytes[i]) { i += 1 }
@@ -66,4 +70,11 @@ test "source locations preserve order and the first column per line" {
 test "ignore traversal, invalid lines and overflowing tool output" {
     assert source_locations("src/../a.blood:2 src/a.blood:0 src/main.blood:999999999999999999999").len() == 0
     assert source_locations("src/main.blood:3:999999999999999999999")[0].column == 1
+}
+
+test "skip rejected path runs and keep later source locations" {
+    let points = source_locations("src/src/src/ignored.txt:1 src/.hidden/src/a.blood:7 src//src/b.blood:8")
+    assert points.len() == 2
+    assert points[0].path == "src/a.blood"
+    assert points[1].path == "src/b.blood"
 }
