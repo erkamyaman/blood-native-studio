@@ -3,6 +3,27 @@ import Foundation
 @main
 struct AndroidTests {
   static func main() throws {
+    let first = "5A2C8E1C-CDDF-436E-9380-384EABC2D728"
+    let second = "F6DCF5CF-1200-4F6F-9DE6-38C5674FCD27"
+    let inventory = """
+      {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-18-1":[
+        {"name":"iPhone","isAvailable":true,"udid":"\(second)","state":"Shutdown"},
+        {"name":"iPhone","isAvailable":true,"udid":"\(first)","state":"Booted"},
+        {"name":"Old","isAvailable":false,"udid":"\(second)","state":"Booted"},
+        {"name":"Bad","isAvailable":true,"udid":"not-a-uuid","state":"Booted"}
+      ],"com.apple.CoreSimulator.SimRuntime.tvOS-18-1":[
+        {"name":"TV","isAvailable":true,"udid":"\(first)","state":"Booted"}
+      ]}}
+      """
+    let sims = try Simulator.parse(Data(inventory.utf8))
+    precondition(sims.map(\.id) == [first, second])
+    precondition(sims[0].label == "iPhone · iOS 18.1")
+    let automatic = try Simulator.selected(nil, from: sims)
+    let explicit = try Simulator.selected(second, from: sims)
+    precondition(automatic.id == first && explicit.id == second && !explicit.booted)
+    precondition((try? Simulator.selected(second, from: [automatic])) == nil)
+    precondition((try? Simulator.selected(nil, from: [automatic, automatic])) == nil)
+    precondition((try? Simulator.selected(nil, from: [explicit])) == nil)
     let tasks = try Tasks()
     let project = tasks.resources.appendingPathComponent("My App")
     let overrides = AndroidTools(

@@ -9,12 +9,12 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            file: blood-0.0.27-linux-x86_64.tar.gz
-            sha: cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
+            file: blood-0.0.28-linux-x86_64.tar.gz
+            sha: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
             asset: Studio-Linux-x86_64.AppImage
           - os: windows-2025
-            file: blood-0.0.27-windows-x86_64.zip
-            sha: 38552892462cdf22eb3e1cf50a91ad9946105e298c2b87b2864ae0acc6eb0051
+            file: blood-0.0.28-windows-x86_64.zip
+            sha: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
             asset: Studio-Windows-x64.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -27,7 +27,7 @@ jobs:
           python-version: '3.12'
       - shell: bash
         run: |
-          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.27/${{ matrix.file }} -o kit
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.28/${{ matrix.file }} -o kit
           echo '${{ matrix.sha }}  kit' | sha256sum -c -
           mkdir toolchain
           if [[ "$RUNNER_OS" = Windows ]]; then python -m zipfile -e kit toolchain; else tar -xzf kit -C toolchain; fi
@@ -50,7 +50,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: desktop-preview
-          path: dist/Studio-Linux.png
+          path: dist/Studio-Linux*.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ matrix.asset }}

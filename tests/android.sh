@@ -19,5 +19,5 @@ echo 'emulator-5560 device'
 ADB
 chmod +x "$sdk/platform-tools/adb"
 printf '%s\n' "$sdk" "/Test NDK" /jdk 36.0.0 > "$work/android-paths"
-xcrun swiftc -import-objc-header dist/Core.h dist/libStudio.a mac/{Blood,Tasks,Android}.swift tests/AndroidTests.swift -o "$work/test"
+xcrun swiftc -import-objc-header dist/Core.h dist/libStudio.a mac/{Blood,Tasks,Android,Simulators}.swift tests/AndroidTests.swift -o "$work/test"
 env -u ANDROID_HOME -u ANDROID_NDK_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME -u BUILD_TOOLS "$work/test"

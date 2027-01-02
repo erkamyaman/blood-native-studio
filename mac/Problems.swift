@@ -32,9 +32,14 @@ extension Studio {
       show(url)
     }
     guard file == url else { return }
+    revealLine(point.line)
+  }
+
+  func revealLine(_ line: Int) {
+    guard line > 0 else {return}
     let text = editor.string as NSString
     var offset = 0
-    for _ in 1..<point.line {
+    for _ in 1..<line {
       if offset >= text.length { return }
       offset = NSMaxRange(text.lineRange(for: NSRange(location: offset, length: 0)))
     }

@@ -1,0 +1,23 @@
+namespace studio_probe
+
+test "Studio rejects a stale edit after a multilingual paste and preserves undo" {
+    let seed = std.text.repeat("İstanbul 🩸\n", 9999u64)
+    let .Some(doc) = ui.SharedDocument.new(ui.key("main"), seed.clone(), ui.doc.HistoryLimit {}, 1) else { assert false; return }
+    let .Some(pane) = doc.mount(ui.key("source"), 1) else { assert false; return }
+    let .Some(right) = doc.lifetimes.right(pane.key) else { assert false; return }
+    let before = doc.rev()
+    let end = doc.len()
+    let selection = ui.doc.Selection { anchor: end, caret: end }
+    let change = ui.EditorChange { document: doc.owner, target: right.target,
+        change: ui.FieldChange { operation: .Paste, selection, text: "\r\n\t東京", basis: .Some(before) } }
+    assert doc.apply_change(change) is .Some(_)
+    assert doc.text() == "${seed}\n\t東京"
+    assert doc.line_count() == 10001 && doc.undo_len() == 1
+    let stale = ui.EditorChange { document: doc.owner, target: right.target,
+        change: ui.FieldChange { operation: .Undo, selection, basis: .Some(before) } }
+    assert doc.apply_change(stale) is .None
+    let undo = ui.EditorChange { document: doc.owner, target: right.target,
+        change: ui.FieldChange { operation: .Undo, selection, basis: .Some(doc.rev()) } }
+    assert doc.apply_change(undo) is .Some(_)
+    assert doc.text() == seed && doc.redo_len() == 1
+}

@@ -75,7 +75,7 @@ extension Studio {
   }
 
   func showAssistant() {
-    guard running == nil else {
+    guard running == nil, resolving == nil else {
       NSSound.beep()
       return
     }
@@ -134,6 +134,10 @@ extension Studio {
   }
 
   func runAssistant(_ prompt: String, codex: Bool) {
+    guard running == nil, resolving == nil else {
+      NSSound.beep()
+      return
+    }
     let fm = FileManager.default
     let bin = codex ? "codex" : "claude"
     let node = (try? Tasks().paths[2] as NSString)?.deletingLastPathComponent ?? "/usr/bin"

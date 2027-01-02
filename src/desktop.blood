@@ -26,6 +26,7 @@ pub struct Desktop {
     actions: Vec<Vec<str>>
     form: Vec<Element>
     palette: Vec<str>
+    controls: Vec<str>
     screen: str
 }
 
@@ -34,9 +35,10 @@ fn desktop() -> Desktop {
         title:"Blood Native Studio", width:1260, height:800,
         background:"#101114", panel:"#191a1f", foreground:"#f5f5f8", accent:"#ff5369",
         muted:"#a3a7b8", focus:"#32212b", border:"#303139",
-        sidebar:[["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"]],
+        sidebar:[["New project","new","Ctrl+N"],["Commands","commands","Ctrl+Shift+P"],["Open file","open","Ctrl+O"],["Save as","copy","Ctrl+Shift+S"],["Find","find","Ctrl+F"],["Devices","devices","Ctrl+D"],["Ask AI","prompt","Ctrl+K"]],
         actions:[["Save","save"],["Design","design"],["Check","check"],["Test","test"],["Verify","verify"]],
-        form:starter(), palette:["#ff5369","#73d9b7","#91b8ff"],
+        form:starter(), palette:["#ff5369","#73d9b7","#91b8ff","#f5f5f8","#abb1c1"],
+        controls:control_names(),
         screen:design(starter())
     }
 }
@@ -44,7 +46,26 @@ fn desktop() -> Desktop {
 fn desktop_event(event: str, args: Vec<str>) -> str {
     match event {
         "window" => std.json.encode(desktop())
+        "edit" | "generate" => {
+            if args.len() != 1 { return "" }
+            if event == "edit" { return dispatch(12,args[0]) }
+            let .Ok(items) = try std.json.decode<Vec<Element>>(args[0]) else { return "" }
+            if items.len() == 0 { return "" }
+            for item in items {
+                if item.size < 12 || item.size > 40 || item.tint < 0 || item.tint >= 5 { return "" }
+                let known = false
+                for kind in control_names() { if item.kind == kind { known = true } }
+                if !known { return "" }
+            }
+            design(items)
+        }
+        "capture" => {
+            if args.len() != 1 { return "" }
+            let .Some(p) = plan("snapshot","android","",args[0]) else { return "" }
+            std.json.encode(p)
+        }
         "project" => project(args)
+        "navigate" => navigate(args)
         "save" => dispatch(6,std.json.encode(args))
         "highlight" => {
             if args.len() != 1 { return "" }
@@ -109,4 +130,14 @@ test "designer edits the complete starter and rejects unknown swatches" {
     assert result.contains("screen controls")
     assert desktop_event("design",["Work","People","Calls","Family","Continue","4"]) == ""
     assert desktop_event("project",["src/package.blood","src/.secret.blood"]) == "[\"src/package.blood\"]"
+}
+
+test "desktop generates a checklist and only accepts emulator snapshots" {
+    let state = Composition {items:starter(),selected:0}
+    let task = Edit {state:state,action:"add",index:4,text:"",size:0,tint:0}
+    let .Ok(next) = try std.json.decode<Composition>(desktop_event("edit",[std.json.encode(task)])) else { assert false; return }
+    assert desktop_event("generate",[std.json.encode(next.items)]).contains("done5: bool")
+    assert desktop_event("generate",[r#"[{"kind":"Button","size":18,"tint":5,"caption":"Ok"}]"#]) == ""
+    assert desktop_event("capture",["emulator-5554"]).contains("screencap")
+    assert desktop_event("capture",["usb-device"]) == ""
 }

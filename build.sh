@@ -10,14 +10,14 @@ runtime="${BLOOD_NATIVE:-../blood-native}"
 runtime="$(cd "$runtime" && pwd -P)"
 compiler=$(command -v blood || true)
 if [[ -z "$compiler" ]]; then compiler="$HOME/.blood/bin/blood"; fi
-[[ -x "$compiler" ]] || fail "Install Blood 0.0.27 and add blood to PATH."
+[[ -x "$compiler" ]] || fail "Install Blood 0.0.28 and add blood to PATH."
 node=$(command -v node) || fail "Install Node.js 24 and add node to PATH."
 "$node" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 24 ? 1 : 0)' ||
   fail "Use Node.js 24 or later."
 # Keep executable paths absolute when Studio is opened from Finder.
 compiler="$(cd "$(dirname "$compiler")" && pwd -P)/$(basename "$compiler")"
 node="$(cd "$(dirname "$node")" && pwd -P)/$(basename "$node")"
-"$compiler" --version | grep -F 'blood 0.0.27 ' || fail "Select Blood 0.0.27."
+"$compiler" --version | grep -F 'blood 0.0.28 ' || fail "Select Blood 0.0.28."
 xcrun --find swiftc >/dev/null || fail "Install Xcode."
 
 mkdir -p dist
@@ -42,7 +42,7 @@ done
 iconutil -c icns "$icons" -o "$app/Resources/Studio.icns"
 mkdir -p "$app/MacOS/lib" "$stage/launch/vendor/lib"
 cp launch/*.blood "$stage/launch/"
-printf '%s\n' 'Workspace { members: ["launch"], toolchain: "0.0.27" }' > "$stage/workspace.blood"
+printf '%s\n' 'Workspace { members: ["launch"], toolchain: "0.0.28" }' > "$stage/workspace.blood"
 host="$stage/launch/vendor/lib/libStudioHost.dylib"
 xcrun swiftc -emit-library -module-name StudioHost -target arm64-apple-macosx15.0 \
   -import-objc-header "$stage/Core.h" mac/*.swift "$stage/libStudio.a" \
