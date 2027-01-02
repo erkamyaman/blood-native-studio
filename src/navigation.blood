@@ -1,7 +1,7 @@
 namespace studio
 
 @derive(std.Json)
-pub struct Location {
+pub struct NavigationLocation {
     index: u64
     line: u64
     title: str
@@ -18,12 +18,12 @@ fn navigate(args: Vec<str>) -> str {
     if args.len() < 2 { return "" }
     let mode = args[0]
     let query = args[1].trim().ascii_lower_str()
-    let out: Vec<Location> = []
+    let out: Vec<NavigationLocation> = []
     for i in 2..args.len() {
         let source = args[i]
         if mode == "files" || mode == "commands" {
             if query == "" || source.ascii_lower_str().contains(query) {
-                out.push(Location { index:i-2,line:0,title:source.clone() })
+                out.push(NavigationLocation { index:i-2,line:0,title:source.clone() })
             }
         } else if mode == "symbols" || mode == "search" {
             if mode == "search" && query == "" { return "[]" }
@@ -34,7 +34,7 @@ fn navigate(args: Vec<str>) -> str {
                 if line == "" || line.starts_with("// Studio layout ") { continue }
                 if mode == "symbols" && !declaration(line) { continue }
                 if query != "" && !line.ascii_lower_str().contains(query) { continue }
-                out.push(Location { index:i-2, line:number, title:line.clone() })
+                out.push(NavigationLocation { index:i-2, line:number, title:line.clone() })
                 if out.len() == 200 { break }
             }
         } else { return "" }
