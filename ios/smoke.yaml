@@ -1,0 +1,19 @@
+appId: dev.bloodnative.studio.mobile
+---
+- launchApp
+- assertVisible: "Cabin bag"
+- tapOn: "Try"
+- tapOn: "Passport"
+- assertVisible:
+    id: "progress-1"
+- tapOn: "Reset list"
+- assertVisible:
+    id: "progress-0"
+- tapOn: "Code"
+- assertVisible: "Linked to design"
+- tapOn: "Design"
+- tapOn: "Cabin bag"
+- tapOn: "Duplicate"
+- assertVisible: "10 layers"
+- tapOn: "Undo"
+- assertVisible: "9 layers"

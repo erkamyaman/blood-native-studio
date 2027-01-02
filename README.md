@@ -8,7 +8,7 @@
 </h1>
 
 <p align="center"><b>Design a screen. Run it on iOS and Android. Turn a bug into a test.</b></p>
-<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="docs/studio.mp4">Build a packing list (53s)</a> · <a href="#try-it">Get started</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
+<p align="center"><a href="https://github.com/erkamyaman/blood-native"><b>Blood Native</b></a> · <a href="docs/studio.mp4">Build a packing list (53s)</a> · <a href="#try-it">Get started</a> · <a href="ios/">iPhone and iPad preview</a> · <a href="#ai-and-mcp">Connect your agent</a></p>
 <p align="center">
 <a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.28"></a>
 <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license"></a>

@@ -1,0 +1,88 @@
+namespace studio
+
+@derive(std.Json)
+pub struct MobileWorkspace {
+    title: str
+    tabs: Vec<str>
+    controls: Vec<str>
+    palette: Vec<str>
+    layout: Composition
+}
+
+fn mobile_workspace() -> MobileWorkspace {
+    MobileWorkspace {
+        title:"Studio"
+        tabs:["Code", "Design", "Try"]
+        controls:control_names()
+        palette:desktop().palette
+        layout:Composition { selected:0, items:[
+            Element {kind:"Title", caption:"Cabin bag", size:34, tint:3},
+            Element {kind:"Text", caption:"Weekend in Istanbul", size:16, tint:4},
+            Element {kind:"Section", caption:"Before you fly", size:20, tint:3},
+            Element {kind:"Task", caption:"Passport", size:17, tint:1},
+            Element {kind:"Task", caption:"Boarding pass", size:17, tint:1},
+            Element {kind:"Task", caption:"Headphones", size:17, tint:1},
+            Element {kind:"Task", caption:"Charger", size:17, tint:1},
+            Element {kind:"Progress", caption:"Packed", size:16, tint:1},
+            Element {kind:"Reset", caption:"Reset list", size:16, tint:0},
+        ]}
+    }
+}
+
+test "phone and tablet start with an editable Plasma checklist and generated tests" {
+    let m = mobile_workspace()
+    assert m.controls.len() == 8
+    let source = design(m.layout.items)
+    assert source.contains("Cabin bag") && source.contains("done3: bool")
+    assert source.contains("screen/item2/item3")
+    assert dispatch(23,"").contains("Before you fly")
+}
+
+@derive(std.Json)
+pub struct Preview {
+    active: Vec<u64>
+    done: u64
+    taps: u64
+}
+
+@derive(std.Json)
+pub struct Touch {
+    kinds: Vec<str>
+    index: u64
+    preview: Preview
+}
+
+fn interact(t: Touch) -> str {
+    if t.index >= t.kinds.len() { return "" }
+    let action = t.kinds[t.index]
+    let next = Preview { active:[], done:0, taps:t.preview.taps }
+    if action == "Button" { next.taps += 1 }
+    for i in 0..t.kinds.len() {
+        let task = t.kinds[i] == "Task"
+        if !task && t.kinds[i] != "Switch" { continue }
+        if task && action == "Reset" { continue }
+        let on = false
+        for j in 0..t.preview.active.len() {
+            if t.preview.active[j] == i { on = true; break }
+        }
+        if on != (i == t.index) {
+            next.active.push(i)
+            if task { next.done += 1 }
+        }
+    }
+    std.json.encode(next)
+}
+
+test "preview reset clears tasks but preserves switches and taps" {
+    let t = Touch { kinds:["Task","Switch","Button","Reset"], index:0, preview:Preview {active:[],done:0,taps:0} }
+    for i in 0..4 {
+        t.index = i
+        let .Ok(next) = try std.json.decode<Preview>(dispatch(24,std.json.encode(t))) else { assert false; return }
+        if i < 3 { assert next.done == 1 }
+        t.preview = move next
+    }
+    assert t.preview.done == 0 && t.preview.taps == 1
+    assert t.preview.active.len() == 1 && t.preview.active[0] == 1
+    t.index = 4
+    assert interact(t) == ""
+}
