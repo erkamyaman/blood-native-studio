@@ -363,30 +363,10 @@ final class Studio: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   func load(_ url: URL) {
     let dir = url.resolvingSymlinksInPath()
     let src = dir.appendingPathComponent("src")
-    let fm = FileManager.default
-    guard
-      let entries = fm.enumerator(
-        at: src, includingPropertiesForKeys: [.isRegularFileKey], options: .skipsHiddenFiles)
-    else {
+    guard let paths = projectFiles(in: dir) else {
       log.string = "Choose a project containing src/package.blood"
       return
     }
-    // Resolve on the filesystem before handing only local regular files to Blood.
-    let candidates = entries.compactMap { $0 as? URL } +
-      ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter {
-        $0.pathExtension == "json" || $0.pathExtension == "name"
-      }
-    let prefix = dir.path + "/"
-    var relativePaths = Set<String>()
-    for candidate in candidates {
-      let resolved = candidate.resolvingSymlinksInPath()
-      guard resolved.path.hasPrefix(prefix),
-        let values = try? resolved.resourceValues(forKeys: [.isRegularFileKey]),
-        values.isRegularFile == true
-      else { continue }
-      relativePaths.insert(String(resolved.path.dropFirst(prefix.count)))
-    }
-    let paths = relativePaths.sorted()
     guard let names: [String] = try? Blood.project.decode(paths) else {
       log.string = "Missing src/package.blood"
       return

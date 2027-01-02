@@ -5,6 +5,8 @@ enum Blood: Int32 {
 
   case starter = 11, compose = 12, shell = 20, transition = 21, navigate = 22, mobile = 23, interact = 24
 
+  case locations = 25, assistantArgs, assistantRequest, verifySummary
+
   func invoke(_ input: Data) throws -> Data {
     var bytes = Data(count: 4096)
     for _ in 0...1 {

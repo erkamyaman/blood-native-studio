@@ -11,6 +11,13 @@ fn dispatch(op: i32, input: str) -> str {
             let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
             navigate(args)
         }
+        28 => verify_summary(input)
+        26 => std.json.encode(assistant_args(input))
+        27 => {
+            let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
+            assistant_request(args)
+        }
+        25 => std.json.encode(source_locations(input))
         1 => {
             let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
             if args.len() != 4 { return "" }

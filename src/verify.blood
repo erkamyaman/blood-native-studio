@@ -1,6 +1,6 @@
 namespace studio
 
-// The platform bridge normalizes heterogeneous JSON steps into strings.
+// Normalized trace shared by the desktop hosts.
 @derive(std.Json)
 pub struct Report {
     platform: str
@@ -58,4 +58,73 @@ test "expectations require a path, including conditional expectations" {
     assert rule([" ","value","",""]) == ""
     assert rule(["screen/title","Inbox","","active"]) == ""
     assert rule(["screen/title","Inbox","screen/tab","active"]).contains("\"when\":[\"screen/tab\",\"active\"]")
+}
+
+@derive(std.Json)
+pub struct VerifyTrace {
+    steps: Vec<Vec<std.json.Value>>
+    expect: Option<Vec<str>> = .None
+}
+
+@derive(std.Json)
+pub struct VerifyResult {
+    platform: str
+    status: str
+    checked: u64
+    trace: Option<VerifyTrace> = .None
+    structureError: Option<str> = .None
+    missingTaps: Option<Vec<str>> = .None
+}
+
+@derive(std.Json)
+pub struct VerifyOutput {
+    results: Vec<VerifyResult>
+    output: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct VerifySummary { summary: str, output: Option<str> }
+
+fn verify_summary(text: str) -> str {
+    let .Ok(data) = try std.json.decode<VerifyOutput>(text) else { return "" }
+    let reports: Vec<Report> = []
+    for result in data.results {
+        let rows: Vec<Vec<str>> = []
+        let expected: Vec<str> = []
+        if result.trace is .Some(trace) {
+            for row in trace.steps {
+                let args: Vec<str> = []
+                for value in row {
+                    match value {
+                        .Str(s) => args.push(s.clone())
+                        .Number(_) => args.push(value.encode())
+                        _ => return ""
+                    }
+                }
+                rows.push(move args)
+            }
+            if trace.expect is .Some(labels) { expected = labels.clone() }
+        }
+        let output = ""
+        if reports.len()+1 == data.results.len() && data.output is .Some(file) {
+            for part in file.split("/") { if part != "" { output = part.clone() } }
+        }
+        reports.push(Report {
+            platform: result.platform.clone(), status: result.status.clone(), checked: result.checked,
+            issue: result.structureError.clone() ?? "", missing: result.missingTaps.clone() ?? [],
+            trace: result.trace is .Some(_), steps: move rows, expected: move expected, output
+        })
+    }
+    std.json.encode(VerifySummary { summary: describe(reports), output: data.output.clone() })
+}
+
+test "verify JSON preserves waits and labels and summarizes one regression" {
+    let text = verify_summary("{\"results\":[{\"platform\":\"Ios\",\"status\":\"failed\",\"checked\":1,\"trace\":{\"steps\":[[\"wait\",250],[\"tap\",\"submit\"]]}}],\"output\":\"/tmp/test.blood\"}")
+    assert text.contains("wait 250 → tap submit")
+    assert text.contains("Regression saved in src/test.blood")
+}
+
+test "verify ignores malformed and incomplete output" {
+    assert verify_summary("not json") == ""
+    assert verify_summary("{\"results\":[{}]}") == ""
 }
