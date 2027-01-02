@@ -2,6 +2,13 @@ namespace studio
 
 fn dispatch(op: i32, input: str) -> str {
     match op {
+        25 => verify_summary(input)
+        23 => std.json.encode(assistant_args(input))
+        24 => {
+            let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
+            assistant_request(args)
+        }
+        22 => std.json.encode(source_locations(input))
         1 => {
             let .Ok(args) = try std.json.decode<Vec<str>>(input) else { return "" }
             if args.len() != 4 { return "" }
